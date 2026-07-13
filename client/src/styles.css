@@ -5,3 +5,197 @@
  .publicProfile{max-width:900px;margin:auto}.publicSections{display:grid;gap:16px;margin-top:18px}.publicSection h2{font-size:19px;margin:6px 0 16px}.publicBio{max-width:none;margin:0}.publicSkills{justify-content:flex-start;margin:0}.professionalCards{display:grid;gap:10px}.professionalCard{display:flex;gap:13px;align-items:flex-start;border:1px solid #e6ebf2;border-radius:12px;padding:14px;background:#fbfcfe}.professionalCard h3{font-size:15px;margin:0 0 4px}.professionalCard p{font-size:13px;color:#526176;margin:0 0 4px}.professionalCard span,.professionalCard small{display:block;color:#7c8799;font-size:12px}.professionalCard small{margin-top:6px;line-height:1.45}.cardBadge{display:grid;place-items:center;width:38px;height:38px;border-radius:10px;background:#eaf0ff;color:#315bc9;font-size:10px;font-weight:800}.workBadge{background:#eaf8f0;color:#298150}.socialButtons{display:flex;flex-wrap:wrap;gap:9px}.socialButton{display:flex;align-items:center;gap:7px;border:1px solid #dce4ef;border-radius:9px;padding:9px 11px;color:#315bc9;font-weight:700;font-size:13px}.socialButton:hover{background:#f1f5ff}.socialButton span{margin-left:3px}
  .imageUpload{display:flex;align-items:center;gap:6px;cursor:pointer;color:#315bc9;font-weight:700}.imageUpload input{display:none}.composerImagePreview{position:relative;border-radius:12px;overflow:hidden;border:1px solid #e3e8f0}.composerImagePreview img,.postImage{display:block;width:100%;max-height:460px;object-fit:cover}.composerImagePreview button{position:absolute;right:9px;top:9px;border:0;border-radius:7px;background:rgba(20,30,50,.8);color:#fff;padding:6px 8px;font-size:12px}.postImage{margin:-5px 0 16px;border-radius:11px;border:1px solid #e8ecf2}
  .networkTabs{display:flex;gap:8px;overflow:auto;margin:0 0 20px;padding-bottom:2px}.networkTabs button{white-space:nowrap;border:1px solid #e0e6ef;background:#fff;color:#647187;border-radius:9px;padding:9px 11px;font-size:13px;font-weight:700}.networkTabs button.active{border-color:#c9d7ff;background:#edf3ff;color:#2855c9}.networkTabs span{margin-left:6px;color:inherit;font-size:11px}.networkPerson{min-height:285px}.networkActions{display:flex;gap:7px;width:100%;margin-top:auto}.networkActions button{flex:1}.mutuals{font-size:12px;color:#397653;margin:2px 0 8px}
+/* Notifications and Dashboard styles */
+.navIconContainer {
+  position: relative;
+  display: inline-block;
+}
+.navIconContainer .navIcon {
+  margin: 0;
+}
+.notificationBadge {
+  position: absolute;
+  top: 4px;
+  right: 2px;
+  background: #bb3030;
+  color: #fff;
+  border-radius: 99px;
+  padding: 1px 5px;
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  min-width: 15px;
+  text-align: center;
+  border: 1.5px solid #fff;
+  pointer-events: none;
+}
+.notificationsDropdown {
+  position: absolute;
+  right: 0;
+  top: 60px;
+  z-index: 100;
+  width: 360px;
+  max-height: 480px;
+  background: #fff;
+  border: 1px solid #dce3ed;
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(23, 32, 51, 0.12);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  animation: slide-up 0.15s ease-out;
+}
+.notificationsHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 16px;
+  border-bottom: 1px solid #edf0f5;
+  background: #fbfcfe;
+}
+.notificationsHeader h4 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: #172033;
+}
+.markAllReadBtn {
+  border: 0;
+  background: transparent;
+  color: #2454d8;
+  font-size: 12px;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background 0.1s;
+}
+.markAllReadBtn:hover {
+  background: #edf2ff;
+}
+.notificationsList {
+  overflow-y: auto;
+  flex: 1;
+  max-height: 400px;
+}
+.notificationItem {
+  display: flex;
+  gap: 12px;
+  padding: 12px 16px;
+  border-bottom: 1px solid #f2f5fa;
+  transition: background 0.15s;
+  cursor: pointer;
+  align-items: flex-start;
+  text-align: left;
+  background: #fff;
+  border-left: 3px solid transparent;
+}
+.notificationItem:hover {
+  background: #f8fafc;
+}
+.notificationItem.unread {
+  background: #f4f7fe;
+  border-left-color: #2454d8;
+}
+.notificationItem.unread:hover {
+  background: #ebf1ff;
+}
+.notificationContent {
+  flex: 1;
+  font-size: 13px;
+  line-height: 1.45;
+  color: #344054;
+}
+.notificationContent strong {
+  color: #172033;
+  font-weight: 600;
+}
+.notificationMeta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 4px;
+}
+.notificationTime {
+  font-size: 11px;
+  color: #7b879a;
+}
+.unreadDot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #2454d8;
+  flex-shrink: 0;
+}
+.notificationsEmpty {
+  padding: 32px 16px;
+  text-align: center;
+  color: #6c7a93;
+}
+.notificationsEmpty h5 {
+  margin: 0 0 4px;
+  font-size: 14px;
+  color: #344054;
+}
+.notificationsEmpty p {
+  margin: 0;
+  font-size: 12px;
+}
+.profileCompletion {
+  margin: 14px 0 6px;
+  text-align: left;
+  background: #f8fafc;
+  padding: 12px;
+  border-radius: 10px;
+  border: 1px solid #edf1f6;
+}
+.completionText {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  font-weight: 700;
+  color: #4b5563;
+  margin-bottom: 6px;
+}
+.completionText strong {
+  color: #2454d8;
+}
+.activityList {
+  display: grid;
+  gap: 12px;
+  margin-top: 12px;
+}
+.activityItem {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-size: 13px;
+  line-height: 1.45;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #f3f6fa;
+}
+.activityItem:last-child {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.activityDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #2454d8;
+  margin-top: 5px;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 2px rgba(36, 84, 216, 0.2);
+}
+.activityContent {
+  display: grid;
+  gap: 2px;
+  text-align: left;
+}
+.activityContent p {
+  margin: 0;
+  color: #344054;
+}
+.activityContent p strong {
+  color: #172033;
+}

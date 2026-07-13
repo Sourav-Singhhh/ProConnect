@@ -1,5 +1,6 @@
 const express = require("express");
 const Post = require("../models/Post");
+const Notification = require("../models/Notification");
 const verifyToken = require("../middleware/authMiddleware");
 
 const router = express.Router();
@@ -48,6 +49,14 @@ router.put("/:postId/like", verifyToken, async (req, res) => {
         }
 
         await post.save();
+        if (!alreadyLiked && post.author.toString() !== req.userId) {
+            await Notification.create({
+                recipient: post.author,
+                actor: req.userId,
+                type: "like",
+                relatedPost: post._id
+            });
+        }
         res.json({ liked: !alreadyLiked, likesCount: post.likes.length, likes: post.likes });
     } catch (error) {
         console.error(error);
@@ -66,7 +75,14 @@ router.post("/:postId/comments", verifyToken, async (req, res) => {
         post.comments.push({ user: req.userId, text });
         await post.save();
         await post.populate("comments.user", "name headline");
-
+        if (post.author.toString() !== req.userId) {
+            await Notification.create({
+                recipient: post.author,
+                actor: req.userId,
+                type: "comment",
+                relatedPost: post._id
+            });
+        }
         res.status(201).json({
             message: "Comment added successfully",
             comment: post.comments[post.comments.length - 1]

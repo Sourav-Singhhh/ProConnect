@@ -1,6 +1,7 @@
 const express = require("express");
 const User = require("../models/User");
 const ConnectionRequest = require("../models/ConnectionRequest");
+const Notification = require("../models/Notification");
 const verifyToken = require("../middleware/authMiddleware");
 
 const router = express.Router();
@@ -107,6 +108,13 @@ router.post("/:userId/connection-request", verifyToken, async (req, res) => {
         const existing = await ConnectionRequest.findOne({ $or: [{ sender: req.userId, recipient: targetUser._id }, { sender: targetUser._id, recipient: req.userId }] });
         if (existing) return res.status(409).send("A connection request already exists");
         await ConnectionRequest.create({ sender: req.userId, recipient: targetUser._id });
+        if (req.userId.toString() !== targetUser._id.toString()) {
+            await Notification.create({
+                recipient: targetUser._id,
+                actor: req.userId,
+                type: "connection_request"
+            });
+        }
         res.status(201).json({ message: "Connection request sent" });
     } catch (error) { console.error(error); res.status(500).send("Server error"); }
 });
@@ -126,6 +134,13 @@ router.put("/connection-requests/:requestId/accept", verifyToken, async (req, re
         const [currentUser, sender] = await Promise.all([User.findById(req.userId), User.findById(request.sender)]);
         if (!currentUser.connections.some(id => id.toString() === sender._id.toString())) { currentUser.connections.push(sender._id); sender.connections.push(currentUser._id); await Promise.all([currentUser.save(), sender.save()]); }
         await request.deleteOne();
+        if (req.userId.toString() !== request.sender.toString()) {
+            await Notification.create({
+                recipient: request.sender,
+                actor: req.userId,
+                type: "connection_accepted"
+            });
+        }
         res.json({ message: "Connection request accepted" });
     } catch (error) { console.error(error); res.status(500).send("Server error"); }
 });
