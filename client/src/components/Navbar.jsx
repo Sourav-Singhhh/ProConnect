@@ -3,6 +3,7 @@ import { NavLink, useNavigate } from "react-router-dom";
 import Avatar from "./Avatar";
 import Icon from "./Icon";
 import { api } from "../api";
+import { getSocket } from "../socket";
 
 const relativeTime = (date) => {
   const minutes = Math.floor((Date.now() - new Date(date)) / 60000);
@@ -18,6 +19,7 @@ export default function Navbar() {
   
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
+  const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const dropdownRef = useRef(null);
@@ -28,6 +30,15 @@ export default function Navbar() {
       setUnreadCount(data.count);
     } catch (err) {
       console.error("Failed to fetch unread count", err);
+    }
+  }
+
+  async function fetchUnreadMessagesCount() {
+    try {
+      const data = await api("/api/conversations/unread-count");
+      setUnreadMessagesCount(data.count);
+    } catch (err) {
+      console.error("Failed to fetch unread messages count", err);
     }
   }
 
@@ -48,8 +59,30 @@ export default function Navbar() {
   // Fetch count on mount and set up lightweight polling every 15s
   useEffect(() => {
     fetchUnreadCount();
-    const interval = setInterval(fetchUnreadCount, 15000);
+    fetchUnreadMessagesCount();
+    
+    const interval = setInterval(() => {
+      fetchUnreadCount();
+      fetchUnreadMessagesCount();
+    }, 15000);
+    
     return () => clearInterval(interval);
+  }, []);
+
+  // Set up socket listeners for real-time badge updates
+  useEffect(() => {
+    const socket = getSocket();
+    if (socket) {
+      const handleNewMessage = () => {
+        fetchUnreadMessagesCount();
+      };
+      
+      socket.on("new_message", handleNewMessage);
+      
+      return () => {
+        socket.off("new_message", handleNewMessage);
+      };
+    }
   }, []);
 
   // Fetch detailed notifications when dropdown is opened
@@ -131,6 +164,12 @@ export default function Navbar() {
           <NavLink to="/"><Icon name="home" size={18} /><span>Home</span></NavLink>
           <NavLink to="/network"><Icon name="network" size={18} /><span>My Network</span></NavLink>
           <NavLink to="/profile"><Icon name="user" size={18} /><span>Profile</span></NavLink>
+          
+          <NavLink to="/messages" className="navIconContainer">
+            <Icon name="message" size={18} />
+            <span>Messages</span>
+            {unreadMessagesCount > 0 && <span className="notificationBadge" style={{ right: "-2px" }}>{unreadMessagesCount}</span>}
+          </NavLink>
           
           <div className="navIconContainer" ref={dropdownRef}>
             <button 

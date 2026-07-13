@@ -2,9 +2,9 @@ const express = require("express");
 const User = require("../models/User");
 const bcrypt = require("bcrypt");
 const jwt = require("jsonwebtoken");
+const { JWT_SECRET } = require("../config");
 
 const router = express.Router();
-const JWT_SECRET = "proconnectsecret";
 
 router.post("/register", async (req, res) => {
     try {
