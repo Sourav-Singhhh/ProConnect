@@ -1,5 +1,6 @@
 const express = require("express");
 const User = require("../models/User");
+const ConnectionRequest = require("../models/ConnectionRequest");
 const verifyToken = require("../middleware/authMiddleware");
 
 const router = express.Router();
@@ -55,7 +56,7 @@ router.get("/", verifyToken, async (req, res) => {
     }
 });
 
-router.get("/:userId", verifyToken, async (req, res) => {
+router.get("/profile/:userId", verifyToken, async (req, res) => {
     try {
         const user = await User.findById(req.params.userId)
             .select("name headline bio skills avatar coverImage education experience socialLinks connections createdAt");
@@ -67,34 +68,85 @@ router.get("/:userId", verifyToken, async (req, res) => {
     }
 });
 
-router.put("/:userId/connect", verifyToken, async (req, res) => {
+router.get("/network", verifyToken, async (req, res) => {
     try {
-        if (req.params.userId === req.userId) {
-            return res.status(400).send("You cannot connect with yourself");
-        }
-
-        const currentUser = await User.findById(req.userId);
-        const targetUser = await User.findById(req.params.userId);
-        if (!targetUser) return res.status(404).send("User not found");
-
-        const connected = currentUser.connections.some(
-            (id) => id.toString() === targetUser._id.toString()
-        );
-
-        if (connected) {
-            currentUser.connections.pull(targetUser._id);
-            targetUser.connections.pull(currentUser._id);
-        } else {
-            currentUser.connections.push(targetUser._id);
-            targetUser.connections.push(currentUser._id);
-        }
-
-        await Promise.all([currentUser.save(), targetUser.save()]);
-        res.json({ connected: !connected, message: connected ? "Connection removed" : "Connected successfully" });
+        const currentUser = await User.findById(req.userId).select("connections");
+        const [incoming, sent] = await Promise.all([
+            ConnectionRequest.find({ recipient: req.userId, status: "pending" }).populate("sender", "name headline skills avatar connections").sort({ createdAt: -1 }),
+            ConnectionRequest.find({ sender: req.userId, status: "pending" }).populate("recipient", "name headline skills avatar connections").sort({ createdAt: -1 })
+        ]);
+        const excluded = new Set([req.userId, ...currentUser.connections.map(String), ...incoming.map(r => String(r.sender._id)), ...sent.map(r => String(r.recipient._id))]);
+        const candidates = await User.find({ _id: { $nin: [...excluded] } }).select("name headline skills avatar connections").sort({ name: 1 }).limit(24);
+        const myConnectionIds = new Set(currentUser.connections.map(String));
+        const withMutuals = (person) => ({
+            _id: person._id,
+            name: person.name,
+            headline: person.headline,
+            skills: person.skills,
+            avatar: person.avatar,
+            mutualCount: (person.connections || []).filter(id => myConnectionIds.has(String(id))).length
+        });
+        res.json({
+            suggestions: candidates.map(withMutuals),
+            incoming: incoming.map(request => ({ _id: request._id, createdAt: request.createdAt, user: withMutuals(request.sender) })),
+            sent: sent.map(request => ({ _id: request._id, createdAt: request.createdAt, user: withMutuals(request.recipient) })),
+            connections: (await User.find({ _id: { $in: currentUser.connections } }).select("name headline skills avatar connections").sort({ name: 1 })).map(withMutuals)
+        });
     } catch (error) {
         console.error(error);
         res.status(500).send("Server error");
     }
+});
+
+router.post("/:userId/connection-request", verifyToken, async (req, res) => {
+    try {
+        if (req.params.userId === req.userId) return res.status(400).send("You cannot connect with yourself");
+        const [currentUser, targetUser] = await Promise.all([User.findById(req.userId), User.findById(req.params.userId)]);
+        if (!targetUser) return res.status(404).send("User not found");
+        if (currentUser.connections.some(id => id.toString() === targetUser._id.toString())) return res.status(409).send("You are already connected");
+        const existing = await ConnectionRequest.findOne({ $or: [{ sender: req.userId, recipient: targetUser._id }, { sender: targetUser._id, recipient: req.userId }] });
+        if (existing) return res.status(409).send("A connection request already exists");
+        await ConnectionRequest.create({ sender: req.userId, recipient: targetUser._id });
+        res.status(201).json({ message: "Connection request sent" });
+    } catch (error) { console.error(error); res.status(500).send("Server error"); }
+});
+
+router.delete("/:userId/connection-request", verifyToken, async (req, res) => {
+    try {
+        const request = await ConnectionRequest.findOneAndDelete({ sender: req.userId, recipient: req.params.userId, status: "pending" });
+        if (!request) return res.status(404).send("Outgoing request not found");
+        res.json({ message: "Connection request cancelled" });
+    } catch (error) { console.error(error); res.status(500).send("Server error"); }
+});
+
+router.put("/connection-requests/:requestId/accept", verifyToken, async (req, res) => {
+    try {
+        const request = await ConnectionRequest.findOne({ _id: req.params.requestId, recipient: req.userId, status: "pending" });
+        if (!request) return res.status(404).send("Incoming request not found");
+        const [currentUser, sender] = await Promise.all([User.findById(req.userId), User.findById(request.sender)]);
+        if (!currentUser.connections.some(id => id.toString() === sender._id.toString())) { currentUser.connections.push(sender._id); sender.connections.push(currentUser._id); await Promise.all([currentUser.save(), sender.save()]); }
+        await request.deleteOne();
+        res.json({ message: "Connection request accepted" });
+    } catch (error) { console.error(error); res.status(500).send("Server error"); }
+});
+
+router.delete("/connection-requests/:requestId", verifyToken, async (req, res) => {
+    try {
+        const request = await ConnectionRequest.findOneAndDelete({ _id: req.params.requestId, recipient: req.userId, status: "pending" });
+        if (!request) return res.status(404).send("Incoming request not found");
+        res.json({ message: "Connection request rejected" });
+    } catch (error) { console.error(error); res.status(500).send("Server error"); }
+});
+
+router.delete("/:userId/connection", verifyToken, async (req, res) => {
+    try {
+        const [currentUser, targetUser] = await Promise.all([User.findById(req.userId), User.findById(req.params.userId)]);
+        if (!targetUser) return res.status(404).send("User not found");
+        if (!currentUser.connections.some(id => id.toString() === targetUser._id.toString())) return res.status(404).send("Connection not found");
+        currentUser.connections.pull(targetUser._id); targetUser.connections.pull(currentUser._id);
+        await Promise.all([currentUser.save(), targetUser.save()]);
+        res.json({ message: "Connection removed" });
+    } catch (error) { console.error(error); res.status(500).send("Server error"); }
 });
 
 module.exports = router;
