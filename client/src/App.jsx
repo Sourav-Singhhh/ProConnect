@@ -1,0 +1,30 @@
+import { Navigate, Route, Routes } from "react-router-dom";
+import Navbar from "./components/Navbar";
+import Login from "./pages/Login";
+import Register from "./pages/Register";
+import Feed from "./pages/Feed";
+import Profile from "./pages/Profile";
+import Network from "./pages/Network";
+import PublicProfile from "./pages/PublicProfile";
+
+function Protected({ children }) {
+  return localStorage.getItem("token") ? children : <Navigate to="/login" replace />;
+}
+
+function Shell({ children }) {
+  return <Protected><Navbar /><main className="page">{children}</main></Protected>;
+}
+
+export default function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
+      <Route path="/" element={<Shell><Feed /></Shell>} />
+      <Route path="/profile" element={<Shell><Profile /></Shell>} />
+      <Route path="/profile/:userId" element={<Shell><PublicProfile /></Shell>} />
+      <Route path="/network" element={<Shell><Network /></Shell>} />
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}

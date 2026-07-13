@@ -1,0 +1,27 @@
+const mongoose = require("mongoose");
+
+const userSchema = new mongoose.Schema(
+    {
+        name: { type: String, required: true, trim: true },
+        email: { type: String, required: true, unique: true, trim: true, lowercase: true },
+        password: { type: String, required: true },
+        headline: { type: String, default: "", trim: true },
+        bio: { type: String, default: "", trim: true },
+        skills: { type: [String], default: [] },
+        avatar: { type: String, default: "" },
+        coverImage: { type: String, default: "" },
+        education: [{ school: String, degree: String, field: String, startYear: String, endYear: String }],
+        experience: [{ company: String, title: String, startDate: String, endDate: String, description: String }],
+        socialLinks: { linkedin: { type: String, default: "" }, github: { type: String, default: "" }, portfolio: { type: String, default: "" } },
+        connections: [
+            {
+                type: mongoose.Schema.Types.ObjectId,
+                ref: "User"
+            }
+        ]
+    },
+    { timestamps: true }
+);
+
+const User = mongoose.model("User", userSchema);
+module.exports = User;
