@@ -11,6 +11,7 @@ router.get("/", verifyToken, async (req, res) => {
             .populate("actor", "name headline avatar")
             .populate("relatedPost", "content")
             .populate("relatedJob", "title")
+            .populate("relatedProject", "title")
             .sort({ createdAt: -1 });
         res.json(notifications);
     } catch (error) {

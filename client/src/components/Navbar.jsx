@@ -130,6 +130,8 @@ export default function Navbar() {
       navigate("/jobs?tab=posts");
     } else if (n.type === "application_status") {
       navigate("/jobs?tab=applications");
+    } else if (n.type === "project_like" || n.type === "project_comment") {
+      navigate(`/projects/${n.relatedProject?._id || n.relatedProject}`);
     }
   }
 
@@ -159,6 +161,10 @@ export default function Navbar() {
         return <><strong>{name}</strong> applied to your job post <strong>{n.relatedJob?.title || "opportunity"}</strong>.</>;
       case "application_status":
         return <><strong>{name}</strong> updated your application status for <strong>{n.relatedJob?.title || "opportunity"}</strong> to <strong>{n.metadata?.applicationStatus || "Reviewed"}</strong>.</>;
+      case "project_like":
+        return <><strong>{name}</strong> liked your project <strong>{n.relatedProject?.title || "project"}</strong>.</>;
+      case "project_comment":
+        return <><strong>{name}</strong> commented on your project <strong>{n.relatedProject?.title || "project"}</strong>.</>;
       default:
         return <>New activity from <strong>{name}</strong>.</>;
     }
@@ -171,6 +177,7 @@ export default function Navbar() {
         <div className="navlinks">
           <NavLink to="/"><Icon name="home" size={18} /><span>Home</span></NavLink>
           <NavLink to="/network"><Icon name="network" size={18} /><span>My Network</span></NavLink>
+          <NavLink to="/projects"><Icon name="folder" size={18} /><span>Projects</span></NavLink>
           <NavLink to="/jobs"><Icon name="briefcase" size={18} /><span>Jobs</span></NavLink>
           <NavLink to="/profile"><Icon name="user" size={18} /><span>Profile</span></NavLink>
           

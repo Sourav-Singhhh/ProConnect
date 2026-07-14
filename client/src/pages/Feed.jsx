@@ -31,6 +31,7 @@ export default function Feed() {
   const [activeJobsCount, setActiveJobsCount] = useState(0);
   const [activeAppsCount, setActiveAppsCount] = useState(0);
   const [recommendedJobs, setRecommendedJobs] = useState([]);
+  const [myProjectsCount, setMyProjectsCount] = useState(0);
 
   async function load() {
     setLoading(true);
@@ -50,6 +51,16 @@ export default function Feed() {
       
       const filtered = jobs.filter(j => j.status === "Open" && String(j.creator?._id || j.creator) !== String(me._id));
       setRecommendedJobs(filtered.slice(0, 2));
+
+      // Fetch projects count independently so it cannot cause a dashboard load failure
+      api(`/api/projects/user/${me._id || me.id}`)
+        .then(projects => {
+          setMyProjectsCount(projects ? projects.length : 0);
+        })
+        .catch(err => {
+          console.error("Failed to fetch user projects count", err);
+        });
+
     } catch (err) { 
       setNotice({ message: err.message, kind: "error" }); 
     } finally { 
@@ -219,6 +230,10 @@ export default function Feed() {
           <div className="miniStat">
             <span>Connections</span>
             <strong>{profile?.connections?.length || 0}</strong>
+          </div>
+          <div className="miniStat">
+            <span>Projects Showcase</span>
+            <strong>{myProjectsCount}</strong>
           </div>
           <div className="miniStat">
             <span>Total Posts</span>

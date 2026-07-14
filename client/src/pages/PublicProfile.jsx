@@ -11,6 +11,9 @@ export default function PublicProfile() {
   const navigate = useNavigate();
   const [user, setUser] = useState(null);
   const [error, setError] = useState("");
+  const [projects, setProjects] = useState([]);
+  const [projectsLoading, setProjectsLoading] = useState(true);
+  const [projectsError, setProjectsError] = useState("");
   
   const loggedUser = JSON.parse(localStorage.getItem("user") || "{}");
   const myId = loggedUser.id || loggedUser._id;
@@ -19,6 +22,16 @@ export default function PublicProfile() {
     api(`/api/users/profile/${userId}`)
       .then(setUser)
       .catch(e => setError(e.message));
+  }, [userId]);
+
+  useEffect(() => {
+    if (userId) {
+      setProjectsLoading(true);
+      api(`/api/projects/user/${userId}`)
+        .then(setProjects)
+        .catch(err => setProjectsError(err.message))
+        .finally(() => setProjectsLoading(false));
+    }
   }, [userId]);
 
   if (error) return (
@@ -72,6 +85,43 @@ export default function PublicProfile() {
         </div>
       </section>
       <ProfileSections user={user} />
+      
+      {/* Projects Section */}
+      <section className="card publicSection" style={{ marginTop: "16px" }}>
+        <span className="eyebrow">PORTFOLIO</span>
+        <h2>Projects</h2>
+
+        {projectsLoading ? (
+          <p className="muted small">Loading projects...</p>
+        ) : projectsError ? (
+          <p className="danger small">Failed to load projects: {projectsError}</p>
+        ) : !projects.length ? (
+          <p className="muted small">This member hasn't highlighted any projects yet.</p>
+        ) : (
+          <div className="projectsGrid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "16px", marginTop: "12px" }}>
+            {projects.map(p => (
+              <article className="projectCard" key={p._id} style={{ display: "flex", flexDirection: "column", gap: "10px", padding: "16px", border: "1px solid #edf0f5", borderRadius: "8px", background: "#fcfdff" }}>
+                {p.image && <img src={p.image} alt={p.title} style={{ width: "100%", height: "140px", objectFit: "cover", borderRadius: "6px" }} />}
+                <h3 style={{ margin: 0 }}><a href={`/projects/${p._id}`} className="textLink">{p.title}</a></h3>
+                <p className="muted small" style={{ margin: 0 }}>{p.description.length > 120 ? p.description.substring(0, 120) + "..." : p.description}</p>
+                <div className="skills" style={{ display: "flex", flexWrap: "wrap", gap: "6px", margin: "4px 0" }}>
+                  {p.technologies?.slice(0, 4).map(t => <span className="tag" key={t} style={{ fontSize: "10px", padding: "2px 8px", background: "#f1f3f9", borderRadius: "4px" }}>{t}</span>)}
+                </div>
+                <div className="projectCardFooter" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "auto", borderTop: "1px solid #f1f3f9", paddingTop: "8px", fontSize: "12px", color: "#6b7280" }}>
+                  <div style={{ display: "flex", gap: "12px" }}>
+                    <span><Icon name="heart" size={14} style={{ verticalAlign: "middle", marginRight: "4px" }} />{p.likes?.length || 0}</span>
+                    <span><Icon name="comment" size={14} style={{ verticalAlign: "middle", marginRight: "4px" }} />{p.comments?.length || 0}</span>
+                  </div>
+                  <div style={{ display: "flex", gap: "10px" }}>
+                    {p.githubUrl && <a href={p.githubUrl} target="_blank" rel="noreferrer" className="textLink small">GitHub</a>}
+                    {p.liveUrl && <a href={p.liveUrl} target="_blank" rel="noreferrer" className="textLink small">Live Demo</a>}
+                  </div>
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+      </section>
     </div>
   );
 }

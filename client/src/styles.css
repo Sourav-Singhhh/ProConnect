@@ -551,3 +551,94 @@
   border-radius: 10px;
   border: 1px solid #edf1f6;
 }
+
+/* Project Portfolio Styles */
+.projectsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  gap: 16px;
+  margin-top: 12px;
+}
+
+.projectCard {
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  border: 1px solid #e2e8f0;
+}
+
+.projectCard:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.05);
+}
+
+.projectCard h3 a {
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.tag {
+  font-size: 11px;
+  padding: 3px 8px;
+  background: #f1f5f9;
+  color: #475569;
+  border-radius: 4px;
+  font-weight: 500;
+}
+
+/* Image Upload Container */
+.imageDropzone {
+  border: 2px dashed #cbd5e1;
+  border-radius: 8px;
+  padding: 24px;
+  text-align: center;
+  transition: border-color 0.2s ease;
+  background: #f8fafc;
+}
+
+.imageDropzone:hover {
+  border-color: #2454d8;
+}
+
+.removeImageBtn {
+  transition: background 0.2s ease;
+}
+
+.removeImageBtn:hover {
+  background: #b91c1c !important;
+}
+
+/* Single Project Details page styling */
+.projectDetailsCard {
+  padding: 24px;
+}
+
+.projectDetailsImage img {
+  width: 100%;
+  max-height: 400px;
+  object-fit: cover;
+  border-radius: 8px;
+}
+
+.likeBtn {
+  transition: transform 0.1s ease, color 0.2s ease;
+}
+
+.likeBtn:hover {
+  transform: scale(1.05);
+}
+
+.likeBtn.liked {
+  color: #e11d48 !important;
+}
+
+.commentItem {
+  transition: background 0.2s ease;
+}
+
+.commentItem:hover {
+  background: #f3f4f6 !important;
+}
+
+.inlineDeleteConfirm {
+  box-shadow: 0 2px 8px rgba(220, 38, 38, 0.08);
+}
+
