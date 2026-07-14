@@ -12,7 +12,8 @@ const paths = {
   logout: "M10 17l5-5-5-5 M15 12H3 M21 19V5a2 2 0 0 0-2-2h-6",
   sparkles: "m12 3-1.4 5.6L5 10l5.6 1.4L12 17l1.4-5.6L19 10l-5.6-1.4L12 3Z M19 16l-.6 2.4L16 19l2.4.6L19 22l.6-2.4L22 19l-2.4-.6L19 16Z",
   link: "M10 13a5 5 0 0 0 7.1.1l3-3a5 5 0 0 0-7.1-7.1l-1.7 1.7 M14 11a5 5 0 0 0-7.1-.1l-3 3A5 5 0 0 0 11 21l1.7-1.7",
-  message: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"
+  message: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",
+  briefcase: "M16 8V6a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2M2 8h20v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8z M2 12h20"
 };
 
 export default function Icon({ name, size = 20, stroke = 1.9, className = "" }) {

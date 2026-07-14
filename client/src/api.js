@@ -9,6 +9,15 @@ export async function api(path, options = {}) {
     }
   });
 
+  if (response.status === 401) {
+    localStorage.removeItem("token");
+    localStorage.removeItem("user");
+    if (window.location.pathname !== "/login" && window.location.pathname !== "/register") {
+      window.location.href = "/login";
+    }
+    return new Promise(() => {});
+  }
+
   const type = response.headers.get("content-type") || "";
   const data = type.includes("application/json")
     ? await response.json()
@@ -17,3 +26,4 @@ export async function api(path, options = {}) {
   if (!response.ok) throw new Error(typeof data === "string" ? data : data.message || "Request failed");
   return data;
 }
+

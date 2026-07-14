@@ -126,6 +126,10 @@ export default function Navbar() {
       navigate(`/profile/${n.actor._id}`);
     } else if (n.type === "like" || n.type === "comment") {
       navigate("/");
+    } else if (n.type === "job_application") {
+      navigate("/jobs?tab=posts");
+    } else if (n.type === "application_status") {
+      navigate("/jobs?tab=applications");
     }
   }
 
@@ -151,6 +155,10 @@ export default function Navbar() {
         return <><strong>{name}</strong> liked your post.</>;
       case "comment":
         return <><strong>{name}</strong> commented on your post.</>;
+      case "job_application":
+        return <><strong>{name}</strong> applied to your job post <strong>{n.relatedJob?.title || "opportunity"}</strong>.</>;
+      case "application_status":
+        return <><strong>{name}</strong> updated your application status for <strong>{n.relatedJob?.title || "opportunity"}</strong> to <strong>{n.metadata?.applicationStatus || "Reviewed"}</strong>.</>;
       default:
         return <>New activity from <strong>{name}</strong>.</>;
     }
@@ -163,6 +171,7 @@ export default function Navbar() {
         <div className="navlinks">
           <NavLink to="/"><Icon name="home" size={18} /><span>Home</span></NavLink>
           <NavLink to="/network"><Icon name="network" size={18} /><span>My Network</span></NavLink>
+          <NavLink to="/jobs"><Icon name="briefcase" size={18} /><span>Jobs</span></NavLink>
           <NavLink to="/profile"><Icon name="user" size={18} /><span>Profile</span></NavLink>
           
           <NavLink to="/messages" className="navIconContainer">

@@ -8,6 +8,7 @@ import Profile from "./pages/Profile";
 import Network from "./pages/Network";
 import PublicProfile from "./pages/PublicProfile";
 import Messages from "./pages/Messages";
+import Jobs from "./pages/Jobs";
 import { connectSocket } from "./socket";
 
 function Protected({ children }) {
@@ -37,6 +38,7 @@ export default function App() {
       <Route path="/profile/:userId" element={<Shell><PublicProfile /></Shell>} />
       <Route path="/network" element={<Shell><Network /></Shell>} />
       <Route path="/messages" element={<Shell><Messages /></Shell>} />
+      <Route path="/jobs" element={<Shell><Jobs /></Shell>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

@@ -503,3 +503,51 @@
     padding: 12px 16px;
   }
 }
+
+/* Job Opportunity Cards & Details */
+.selectedJobCard {
+  border-color: #2454d8 !important;
+  box-shadow: 0 4px 12px rgba(36, 84, 216, 0.08) !important;
+}
+
+/* Status Tags */
+.statusTag {
+  display: inline-block;
+  padding: 4px 8px;
+  border-radius: 99px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: capitalize;
+  text-align: center;
+}
+.statusTag.applied {
+  background: #e0f2fe;
+  color: #0369a1;
+}
+.statusTag.reviewing {
+  background: #fef3c7;
+  color: #b45309;
+}
+.statusTag.shortlisted {
+  background: #d1fae5;
+  color: #047857;
+}
+.statusTag.rejected {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+.statusTag.open {
+  background: #d1fae5;
+  color: #047857;
+}
+.statusTag.closed {
+  background: #fee2e2;
+  color: #b91c1c;
+}
+
+/* Jobs Stats Grid */
+.jobsSummaryStats {
+  background: #f8fafc;
+  border-radius: 10px;
+  border: 1px solid #edf1f6;
+}

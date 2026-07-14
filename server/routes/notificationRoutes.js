@@ -10,6 +10,7 @@ router.get("/", verifyToken, async (req, res) => {
         const notifications = await Notification.find({ recipient: req.userId })
             .populate("actor", "name headline avatar")
             .populate("relatedPost", "content")
+            .populate("relatedJob", "title")
             .sort({ createdAt: -1 });
         res.json(notifications);
     } catch (error) {

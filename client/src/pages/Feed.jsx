@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../api";
 import Avatar from "../components/Avatar";
 import Icon from "../components/Icon";
@@ -27,18 +28,28 @@ export default function Feed() {
   const [editing, setEditing] = useState(null);
   const [editContent, setEditContent] = useState("");
   const [savingEdit, setSavingEdit] = useState(false);
+  const [activeJobsCount, setActiveJobsCount] = useState(0);
+  const [activeAppsCount, setActiveAppsCount] = useState(0);
+  const [recommendedJobs, setRecommendedJobs] = useState([]);
 
   async function load() {
     setLoading(true);
     try { 
-      const [feed, me, networkData] = await Promise.all([
+      const [feed, me, networkData, jobs, applications] = await Promise.all([
         api("/api/posts"), 
         api("/api/users/my-profile"), 
-        api("/api/users/network")
+        api("/api/users/network"),
+        api("/api/jobs"),
+        api("/api/jobs/applications")
       ]); 
       setPosts(feed); 
       setProfile(me); 
       setSuggestions(networkData.suggestions.slice(0, 3)); 
+      setActiveJobsCount(jobs.length);
+      setActiveAppsCount(applications.length);
+      
+      const filtered = jobs.filter(j => j.status === "Open" && String(j.creator?._id || j.creator) !== String(me._id));
+      setRecommendedJobs(filtered.slice(0, 2));
     } catch (err) { 
       setNotice({ message: err.message, kind: "error" }); 
     } finally { 
@@ -384,6 +395,42 @@ export default function Feed() {
               <p className="muted small">Discover people in your network.</p>
             )}
             <a href="/network" className="textLink">See all suggestions</a>
+          </section>
+          
+          <section className="card sideCard">
+            <div className="sideHeading">
+              <div>
+                <span className="eyebrow">OPPORTUNITIES</span>
+                <h3>Recommended Jobs</h3>
+              </div>
+              <Icon name="briefcase" size={20} />
+            </div>
+            <div className="jobsSummaryStats" style={{ display: "flex", gap: "12px", marginBottom: "12px", borderBottom: "1px solid #edf0f5", paddingBottom: "10px" }}>
+              <div style={{ flex: 1, textAlign: "center" }}>
+                <span className="muted tiny" style={{ display: "block" }}>Open Vacancies</span>
+                <strong style={{ fontSize: "15px", color: "#2454d8" }}>{activeJobsCount}</strong>
+              </div>
+              <div style={{ flex: 1, textAlign: "center", borderLeft: "1px solid #edf0f5" }}>
+                <span className="muted tiny" style={{ display: "block" }}>My Applications</span>
+                <strong style={{ fontSize: "15px", color: "#2454d8" }}>{activeAppsCount}</strong>
+              </div>
+            </div>
+            <div className="activityList">
+              {recommendedJobs.length ? (
+                recommendedJobs.map(job => (
+                  <div className="activityItem" key={job._id} style={{ borderBottom: "1px solid #f3f6fa", paddingBottom: "8px" }}>
+                    <span className="activityDot" style={{ background: "#10b981", boxShadow: "0 0 0 2px rgba(16, 185, 129, 0.2)" }}></span>
+                    <div className="activityContent">
+                      <strong style={{ fontSize: "13px", textAlign: "left" }}><Link to={`/jobs`}>{job.title}</Link></strong>
+                      <span className="muted small" style={{ textAlign: "left" }}>{job.company} · {job.location}</span>
+                    </div>
+                  </div>
+                ))
+              ) : (
+                <p className="muted small">No new recommended opportunities right now.</p>
+              )}
+            </div>
+            <Link to="/jobs" className="textLink" style={{ display: "inline-block", marginTop: "10px" }}>Explore Jobs</Link>
           </section>
           
           <section className="card sideCard">
