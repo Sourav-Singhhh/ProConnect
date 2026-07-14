@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+import { useParams, useNavigate, useLocation } from "react-router-dom";
 import { api } from "../api";
 import Avatar from "../components/Avatar";
 import Icon from "../components/Icon";
@@ -10,6 +10,9 @@ import Toast from "../components/Toast";
 export default function PublicProfile() {
   const { userId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const searchParams = new URLSearchParams(location.search);
+  const source = searchParams.get("source") || "";
   const [user, setUser] = useState(null);
   const [error, setError] = useState("");
   const [projects, setProjects] = useState([]);
@@ -21,10 +24,10 @@ export default function PublicProfile() {
   const myId = loggedUser.id || loggedUser._id;
 
   useEffect(() => {
-    api(`/api/users/profile/${userId}`)
+    api(`/api/users/profile/${userId}?source=${source}`)
       .then(setUser)
       .catch(e => setError(e.message));
-  }, [userId]);
+  }, [userId, source]);
 
   useEffect(() => {
     if (userId) {

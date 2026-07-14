@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useParams, useNavigate, Link } from "react-router-dom";
+import { useParams, useNavigate, Link, useLocation } from "react-router-dom";
 import { api } from "../api";
 import Icon from "../components/Icon";
 import Toast from "../components/Toast";
@@ -8,6 +8,9 @@ import Avatar from "../components/Avatar";
 export default function ProjectDetails() {
   const { projectId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const searchParams = new URLSearchParams(location.search);
+  const source = searchParams.get("source") || "";
 
   const loggedUser = JSON.parse(localStorage.getItem("user") || "{}");
   const myId = loggedUser.id || loggedUser._id;
@@ -26,7 +29,7 @@ export default function ProjectDetails() {
 
   const fetchProject = async () => {
     try {
-      const data = await api(`/api/projects/${projectId}`);
+      const data = await api(`/api/projects/${projectId}?source=${source}`);
       setProject(data);
     } catch (err) {
       setNotice({ message: err.message, kind: "error" });

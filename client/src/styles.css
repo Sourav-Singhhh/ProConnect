@@ -932,5 +932,20 @@
   min-height: 290px;
 }
 
+/* Phase 11 Analytics Styles */
+.loadingCardcentered {
+  background: #ffffff;
+  border: 1px solid #e5eaf1;
+  border-radius: 16px;
+  box-shadow: 0 7px 24px rgba(23, 32, 51, 0.045);
+  animation: shimmer 1.25s infinite;
+}
+
+.profileStatLink:hover {
+  background: #fcfdff !important;
+  border-bottom-right-radius: 16px;
+}
+
+
 
 

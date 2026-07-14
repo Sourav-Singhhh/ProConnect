@@ -5,6 +5,8 @@ const Notification = require("../models/Notification");
 const verifyToken = require("../middleware/authMiddleware");
 const { getRecommendations } = require("../services/recommendationService");
 
+const analyticsService = require("../services/analyticsService");
+
 const router = express.Router();
 
 router.get("/my-profile", verifyToken, async (req, res) => {
@@ -63,6 +65,12 @@ router.get("/profile/:userId", verifyToken, async (req, res) => {
         const user = await User.findById(req.params.userId)
             .select("name headline bio skills avatar coverImage education experience socialLinks connections createdAt");
         if (!user) return res.status(404).send("User not found");
+
+        // Record profile view asynchronously and non-critically
+        analyticsService.recordProfileView(req.userId, user._id, req.query.source).catch(err => {
+            console.error("Non-critical profile view analytics error:", err);
+        });
+
         res.json(user);
     } catch (error) {
         console.error(error);

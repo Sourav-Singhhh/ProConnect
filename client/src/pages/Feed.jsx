@@ -283,7 +283,12 @@ export default function Feed() {
             <span>Total Posts</span>
             <strong>{posts.filter(post => post.author?._id === profile?._id).length}</strong>
           </div>
-          <a className="textLink" href="/profile">View profile</a>
+          <div style={{ display: "flex", justifyContent: "space-between", marginTop: "15px", borderTop: "1px solid #edf0f5", paddingTop: "12px", fontSize: "13px" }}>
+            <Link className="textLink" to="/profile">View profile</Link>
+            <Link className="textLink" to="/analytics" style={{ display: "inline-flex", alignItems: "center", gap: "4px" }}>
+              <Icon name="sparkles" size={13} /> Analytics
+            </Link>
+          </div>
         </aside>
 
         <section className="feedColumn">
@@ -468,7 +473,7 @@ export default function Feed() {
                 <div className="suggestion" key={user._id}>
                   <Avatar name={user.name} src={user.avatar} size="sm" />
                   <div>
-                    <strong><a href={`/profile/${user._id}`} className="textLink">{user.name}</a></strong>
+                    <strong><Link to={`/profile/${user._id}?source=feed`} className="textLink">{user.name}</Link></strong>
                     <p style={{ margin: "2px 0 0 0", fontSize: "12px", color: user.reasons && user.reasons[0] ? "#2454d8" : "#4b5563" }}>
                       {(user.reasons && user.reasons[0]) || user.headline || "ProConnect member"}
                     </p>

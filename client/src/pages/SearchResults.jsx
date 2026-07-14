@@ -50,6 +50,15 @@ export default function SearchResults() {
     api(`/api/search?q=${encodeURIComponent(q.trim())}&type=${typeQuery}`)
       .then(data => {
         setResults(data);
+        if (data.people && data.people.length > 0) {
+          const candidateIds = data.people.map(p => p._id);
+          api("/api/analytics/search-appearances", {
+            method: "POST",
+            body: JSON.stringify({ candidateIds, query: q.trim() })
+          }).catch(err => {
+            console.error("Search appearance tracking failed:", err);
+          });
+        }
       })
       .catch(err => {
         setError(err.message || "Failed to retrieve search results.");
@@ -149,12 +158,12 @@ export default function SearchResults() {
                     <article className="card personCard" key={person._id}>
                       <Avatar name={person.name} src={person.avatar} size="lg" />
                       <h3 style={{ margin: "10px 0 4px" }}>
-                        <Link to={`/profile/${person._id}`} className="textLink">{person.name}</Link>
+                        <Link to={`/profile/${person._id}?source=search`} className="textLink">{person.name}</Link>
                       </h3>
                       <p className="personHeadline" style={{ minHeight: "36px", fontSize: "12px", color: "#64748b" }}>
                         {person.headline || "ProConnect Member"}
                       </p>
-                      <Link to={`/profile/${person._id}`} className="button secondary compact" style={{ marginTop: "10px", width: "100%", textAlign: "center" }}>
+                      <Link to={`/profile/${person._id}?source=search`} className="button secondary compact" style={{ marginTop: "10px", width: "100%", textAlign: "center" }}>
                         View Profile
                       </Link>
                     </article>

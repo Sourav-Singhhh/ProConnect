@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import { api } from "../api";
 import Avatar from "../components/Avatar";
 import Icon from "../components/Icon";
@@ -111,7 +112,7 @@ export default function Profile() {
             <p className="profileHeadline">{form.headline || "Add a professional headline"}</p>
             <p className="muted small">{profile.email}</p>
           </div>
-          <div className="profileStats">
+          <div className="profileStats" style={{ gridTemplateColumns: "repeat(4, 1fr)" }}>
             <div>
               <strong>{profile.connections?.length || 0}</strong>
               <span>Connections</span>
@@ -124,6 +125,10 @@ export default function Profile() {
               <strong>{form.experience.length}</strong>
               <span>Experience</span>
             </div>
+            <Link to="/analytics" className="profileStatLink" style={{ display: "grid", gap: "3px", padding: "17px", textDecoration: "none", color: "inherit", borderLeft: "1px solid #e9edf3" }}>
+              <strong><Icon name="sparkles" size={18} style={{ color: "#2454d8" }} /></strong>
+              <span style={{ color: "#2454d8", fontWeight: "700" }}>View Analytics</span>
+            </Link>
           </div>
         </section>
 

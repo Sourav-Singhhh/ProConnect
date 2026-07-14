@@ -257,7 +257,7 @@ export default function Navbar() {
                     <div className="previewSection">
                       <span className="previewSectionTitle">People</span>
                       {searchPreview.people.slice(0, 3).map(p => (
-                        <div key={p._id} className="previewItem" onClick={() => { setShowPreview(false); setMobileSearchOpen(false); navigate(`/profile/${p._id}`); }}>
+                        <div key={p._id} className="previewItem" onClick={() => { setShowPreview(false); setMobileSearchOpen(false); navigate(`/profile/${p._id}?source=search`); }}>
                           <Avatar name={p.name} src={p.avatar} size="xs" />
                           <div className="previewItemMeta">
                             <strong>{p.name}</strong>
@@ -272,7 +272,7 @@ export default function Navbar() {
                     <div className="previewSection">
                       <span className="previewSectionTitle">Projects</span>
                       {searchPreview.projects.slice(0, 2).map(proj => (
-                        <div key={proj._id} className="previewItem" onClick={() => { setShowPreview(false); setMobileSearchOpen(false); navigate(`/projects/${proj._id}`); }}>
+                        <div key={proj._id} className="previewItem" onClick={() => { setShowPreview(false); setMobileSearchOpen(false); navigate(`/projects/${proj._id}?source=search`); }}>
                           <Icon name="code" size={14} style={{ color: "#475569" }} />
                           <div className="previewItemMeta">
                             <strong>{proj.title}</strong>

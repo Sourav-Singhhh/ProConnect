@@ -91,7 +91,7 @@ export default function Network(){
     return (
       <article className="card personCard networkPerson" key={id}>
         <Avatar name={user.name} src={user.avatar} size="lg" className="smallAvatar"/>
-        <h3><Link to={`/profile/${user._id}`}>{user.name}</Link></h3>
+        <h3><Link to={`/profile/${user._id}?source=network`}>{user.name}</Link></h3>
         <p className="personHeadline">{user.headline || 'ProConnect member'}</p>
         
         {/* Mutual Connection Stack */}

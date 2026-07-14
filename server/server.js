@@ -15,6 +15,8 @@ const projectRoutes = require("./routes/projectRoutes");
 const searchRoutes = require("./routes/searchRoutes");
 const savedRoutes = require("./routes/savedRoutes");
 
+const analyticsRoutes = require("./routes/analyticsRoutes");
+
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
@@ -71,6 +73,7 @@ app.use("/api/jobs", jobRoutes);
 app.use("/api/projects", projectRoutes);
 app.use("/api/search", searchRoutes);
 app.use("/api/saved", savedRoutes);
+app.use("/api/analytics", analyticsRoutes);
 
 app.get("/", (req, res) => {
     res.send("ProConnect Server is Working");

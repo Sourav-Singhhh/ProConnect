@@ -3,6 +3,8 @@ const Project = require("../models/Project");
 const Notification = require("../models/Notification");
 const SavedItem = require("../models/SavedItem");
 const verifyToken = require("../middleware/authMiddleware");
+const AnalyticsEvent = require("../models/AnalyticsEvent");
+const analyticsService = require("../services/analyticsService");
 
 const router = express.Router();
 
@@ -62,6 +64,12 @@ router.get("/:projectId", verifyToken, async (req, res) => {
         if (!project) {
             return res.status(404).send("Project not found");
         }
+
+        // Record project view asynchronously and non-critically
+        analyticsService.recordProjectView(req.userId, project, req.query.source).catch(err => {
+            console.error("Non-critical project view analytics error:", err);
+        });
+
         res.json(project);
     } catch (error) {
         console.error("Error fetching project:", error);
@@ -199,11 +207,18 @@ router.delete("/:projectId", verifyToken, async (req, res) => {
         }
 
         await Project.deleteOne({ _id: project._id });
-        // Cascading delete for related notifications and bookmarks
+        // Cascading delete for related notifications, bookmarks, and scoped analytics events
         await Promise.all([
             Notification.deleteMany({ relatedProject: project._id }),
-            SavedItem.deleteMany({ project: project._id })
-        ]);
+            SavedItem.deleteMany({ project: project._id }),
+            AnalyticsEvent.deleteMany({
+                eventType: "project_view",
+                targetType: "project",
+                targetId: project._id
+            })
+        ]).catch(err => {
+            console.error("Project analytics or relation cleanup failed:", err);
+        });
 
         res.json({ message: "Project deleted successfully" });
     } catch (error) {
