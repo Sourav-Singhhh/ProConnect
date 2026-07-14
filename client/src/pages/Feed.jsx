@@ -38,21 +38,34 @@ export default function Feed() {
   async function load() {
     setLoading(true);
     try { 
-      const [feed, me, networkData, jobs, applications] = await Promise.all([
+      const [feed, me, jobs, applications] = await Promise.all([
         api("/api/posts"), 
         api("/api/users/my-profile"), 
-        api("/api/users/network"),
         api("/api/jobs"),
         api("/api/jobs/applications")
       ]); 
       setPosts(feed); 
       setProfile(me); 
-      setSuggestions(networkData.suggestions.slice(0, 3)); 
       setActiveJobsCount(jobs.length);
       setActiveAppsCount(applications.length);
       
       const filtered = jobs.filter(j => j.status === "Open" && String(j.creator?._id || j.creator) !== String(me._id));
       setRecommendedJobs(filtered.slice(0, 2));
+
+      // Fetch smart recommendations independently
+      api("/api/users/recommendations?limit=3")
+        .then(res => {
+          const mapped = (res.recommendations || []).map(r => ({
+            ...r.user,
+            mutualCount: r.mutualConnectionCount,
+            mutualConnections: r.mutualConnections,
+            reasons: r.reasons
+          }));
+          setSuggestions(mapped);
+        })
+        .catch(err => {
+          console.error("Failed to fetch smart recommendations for sidebar", err);
+        });
 
       // Fetch projects count independently so it cannot cause a dashboard load failure
       api(`/api/projects/user/${me._id || me.id}`)
@@ -450,14 +463,16 @@ export default function Feed() {
               </div>
               <Icon name="network" size={20} />
             </div>
-            {suggestions.length ? (
+             {suggestions.length ? (
               suggestions.map(user => (
                 <div className="suggestion" key={user._id}>
                   <Avatar name={user.name} src={user.avatar} size="sm" />
                   <div>
                     <strong><a href={`/profile/${user._id}`} className="textLink">{user.name}</a></strong>
-                    <p>{user.headline || "ProConnect member"}</p>
-                    {user.mutualCount > 0 && (
+                    <p style={{ margin: "2px 0 0 0", fontSize: "12px", color: user.reasons && user.reasons[0] ? "#2454d8" : "#4b5563" }}>
+                      {(user.reasons && user.reasons[0]) || user.headline || "ProConnect member"}
+                    </p>
+                    {user.mutualCount > 0 && (!user.reasons || user.reasons.length === 0) && (
                       <p className="mutuals" style={{ margin: "2px 0 0", fontSize: "10px" }}>
                         {user.mutualCount} mutual connection{user.mutualCount === 1 ? "" : "s"}
                       </p>
@@ -466,7 +481,7 @@ export default function Feed() {
                 </div>
               ))
             ) : (
-              <p className="muted small">Discover people in your network.</p>
+              <p className="muted small">No new professional suggestions right now.</p>
             )}
             <a href="/network" className="textLink">See all suggestions</a>
           </section>

@@ -883,4 +883,54 @@
   }
 }
 
+/* Phase 10 Smart Recommendations CSS */
+.reasonIndicator {
+  display: inline-block;
+  font-size: 11.5px;
+  color: #2454d8;
+  background: #eff6ff;
+  padding: 4px 8px;
+  border-radius: 4px;
+  font-weight: 500;
+  border: 1px dashed #dbeafe;
+  max-width: 100%;
+  box-sizing: border-box;
+  word-wrap: break-word;
+  white-space: normal;
+  text-align: center;
+  transition: background-color 0.2s ease, transform 0.2s ease;
+}
+
+.reasonIndicator:hover {
+  background: #dbeafe;
+  transform: translateY(-1px);
+}
+
+.mutualConnectionsPreviews {
+  margin-top: 8px;
+  margin-bottom: 8px;
+}
+
+.mutualAvatars {
+  display: flex;
+  align-items: center;
+}
+
+.mutualAvatars span {
+  transition: transform 0.15s ease;
+}
+
+.mutualAvatars span:hover {
+  transform: scale(1.15) translateY(-1px);
+  z-index: 10;
+}
+
+.networkPerson {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 290px;
+}
+
+
 

@@ -3,6 +3,7 @@ const User = require("../models/User");
 const ConnectionRequest = require("../models/ConnectionRequest");
 const Notification = require("../models/Notification");
 const verifyToken = require("../middleware/authMiddleware");
+const { getRecommendations } = require("../services/recommendationService");
 
 const router = express.Router();
 
@@ -95,6 +96,22 @@ router.get("/network", verifyToken, async (req, res) => {
         });
     } catch (error) {
         console.error(error);
+        res.status(500).send("Server error");
+    }
+});
+
+router.get("/recommendations", verifyToken, async (req, res) => {
+    try {
+        let limit = parseInt(req.query.limit, 10);
+        if (isNaN(limit) || limit < 1) {
+            limit = 20;
+        } else if (limit > 50) {
+            limit = 50;
+        }
+        const data = await getRecommendations(req.userId, limit);
+        res.json(data);
+    } catch (error) {
+        console.error("GET recommendations error:", error);
         res.status(500).send("Server error");
     }
 });
