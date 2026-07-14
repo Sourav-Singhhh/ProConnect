@@ -32,6 +32,8 @@ export default function Feed() {
   const [activeAppsCount, setActiveAppsCount] = useState(0);
   const [recommendedJobs, setRecommendedJobs] = useState([]);
   const [myProjectsCount, setMyProjectsCount] = useState(0);
+  const [savedPosts, setSavedPosts] = useState({});
+  const [deleteConfirmPostId, setDeleteConfirmPostId] = useState(null);
 
   async function load() {
     setLoading(true);
@@ -60,6 +62,15 @@ export default function Feed() {
         .catch(err => {
           console.error("Failed to fetch user projects count", err);
         });
+
+      // Fetch saved posts mapping independently
+      api("/api/saved")
+        .then(savedData => {
+          const postsMap = {};
+          (savedData.posts || []).forEach(x => { postsMap[x._id] = true; });
+          setSavedPosts(postsMap);
+        })
+        .catch(err => console.error("Failed to fetch saved posts mapping", err));
 
     } catch (err) { 
       setNotice({ message: err.message, kind: "error" }); 
@@ -149,15 +160,35 @@ export default function Feed() {
   }
 
   async function deletePost(id) { 
-    if (!window.confirm("Delete this post? This cannot be undone.")) return; 
     try { 
       await api(`/api/posts/${id}`, { method: "DELETE" }); 
       setOpenMenu(null); 
+      setDeleteConfirmPostId(null);
       setNotice({ message: "Your post has been deleted.", kind: "success" }); 
       await load(); 
     } catch (err) { 
       setNotice({ message: err.message, kind: "error" }); 
     } 
+  }
+
+  async function toggleSavePost(postId) {
+    const isSaved = savedPosts[postId];
+    try {
+      if (isSaved) {
+        await api(`/api/saved/post/${postId}`, { method: "DELETE" });
+        setSavedPosts(prev => ({ ...prev, [postId]: false }));
+        setNotice({ message: "Post removed from saved items.", kind: "success" });
+      } else {
+        await api("/api/saved", {
+          method: "POST",
+          body: JSON.stringify({ itemType: "post", itemId: postId })
+        });
+        setSavedPosts(prev => ({ ...prev, [postId]: true }));
+        setNotice({ message: "Post saved for later.", kind: "success" });
+      }
+    } catch (err) {
+      setNotice({ message: err.message, kind: "error" });
+    }
   }
 
   // Calculate profile completion percentage
@@ -312,13 +343,38 @@ export default function Feed() {
                             <Icon name="more" />
                           </button>
                           {openMenu === post._id && (
-                            <div className="postDropdown">
+                            <div className="postDropdown" style={{ display: "flex", flexDirection: "column", minWidth: "150px" }}>
                               <button onClick={() => { setEditing(post._id); setEditContent(post.content); setOpenMenu(null); }}>
                                 Edit Post
                               </button>
-                              <button className="dangerAction" onClick={() => deletePost(post._id)}>
-                                Delete Post
-                              </button>
+                              
+                              {deleteConfirmPostId === post._id ? (
+                                <div className="inlineDeleteConfirm" style={{ display: "flex", flexDirection: "column", gap: "6px", background: "#fef2f2", padding: "8px", borderRadius: "6px", border: "1px solid #fee2e2", margin: "4px" }}>
+                                  <span style={{ fontSize: "11px", color: "#991b1b", fontWeight: "600", textAlign: "center" }}>Delete post?</span>
+                                  <div style={{ display: "flex", gap: "6px" }}>
+                                    <button 
+                                      type="button" 
+                                      className="dangerAction smallBtn" 
+                                      style={{ padding: "4px 8px", background: "#dc2626", color: "white", border: "none", borderRadius: "4px", fontSize: "11px", cursor: "pointer", flex: 1 }}
+                                      onClick={() => deletePost(post._id)}
+                                    >
+                                      Yes
+                                    </button>
+                                    <button 
+                                      type="button" 
+                                      className="secondary smallBtn" 
+                                      style={{ padding: "4px 8px", fontSize: "11px", flex: 1 }}
+                                      onClick={() => setDeleteConfirmPostId(null)}
+                                    >
+                                      No
+                                    </button>
+                                  </div>
+                                </div>
+                              ) : (
+                                <button className="dangerAction" onClick={() => setDeleteConfirmPostId(post._id)}>
+                                  Delete Post
+                                </button>
+                              )}
                             </div>
                           )}
                         </div>
@@ -349,6 +405,9 @@ export default function Feed() {
                         <Icon name="heart" size={18} /> {liked ? "Liked" : "Like"}
                       </button>
                       <button><Icon name="comment" size={18} /> Comment</button>
+                      <button className={savedPosts[post._id] ? "liked" : ""} onClick={() => toggleSavePost(post._id)}>
+                        <Icon name="bookmark" size={18} fill={savedPosts[post._id] ? "currentColor" : "none"} /> {savedPosts[post._id] ? "Saved" : "Save"}
+                      </button>
                     </div>
                     {post.comments?.map(comment => (
                       <div className="comment" key={comment._id}>

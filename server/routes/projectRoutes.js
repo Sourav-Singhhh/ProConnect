@@ -1,6 +1,7 @@
 const express = require("express");
 const Project = require("../models/Project");
 const Notification = require("../models/Notification");
+const SavedItem = require("../models/SavedItem");
 const verifyToken = require("../middleware/authMiddleware");
 
 const router = express.Router();
@@ -198,8 +199,11 @@ router.delete("/:projectId", verifyToken, async (req, res) => {
         }
 
         await Project.deleteOne({ _id: project._id });
-        // Cascading delete for related notifications
-        await Notification.deleteMany({ relatedProject: project._id });
+        // Cascading delete for related notifications and bookmarks
+        await Promise.all([
+            Notification.deleteMany({ relatedProject: project._id }),
+            SavedItem.deleteMany({ project: project._id })
+        ]);
 
         res.json({ message: "Project deleted successfully" });
     } catch (error) {

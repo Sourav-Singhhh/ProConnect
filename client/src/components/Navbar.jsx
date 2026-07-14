@@ -24,6 +24,51 @@ export default function Navbar() {
   const [loading, setLoading] = useState(false);
   const dropdownRef = useRef(null);
 
+  const [searchText, setSearchText] = useState("");
+  const [searchPreview, setSearchPreview] = useState(null);
+  const [showPreview, setShowPreview] = useState(false);
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const previewRef = useRef(null);
+
+  useEffect(() => {
+    if (searchText.trim().length < 2) {
+      setSearchPreview(null);
+      setSearchLoading(false);
+      return;
+    }
+    setSearchLoading(true);
+    const delayDebounce = setTimeout(async () => {
+      try {
+        const data = await api(`/api/search?q=${encodeURIComponent(searchText.trim())}&type=all`);
+        setSearchPreview(data);
+      } catch (err) {
+        console.error("Navbar search error", err);
+      } finally {
+        setSearchLoading(false);
+      }
+    }, 400);
+    return () => clearTimeout(delayDebounce);
+  }, [searchText]);
+
+  useEffect(() => {
+    function handleClickOutsideSearch(event) {
+      if (previewRef.current && !previewRef.current.contains(event.target)) {
+        setShowPreview(false);
+      }
+    }
+    document.addEventListener("mousedown", handleClickOutsideSearch);
+    return () => document.removeEventListener("mousedown", handleClickOutsideSearch);
+  }, []);
+
+  const handleSearchSubmit = (e) => {
+    if (e.key === "Enter" && searchText.trim().length >= 2) {
+      setShowPreview(false);
+      setMobileSearchOpen(false);
+      navigate(`/search?q=${encodeURIComponent(searchText.trim())}`);
+    }
+  };
+
   async function fetchUnreadCount() {
     try {
       const data = await api("/api/notifications/unread-count");
@@ -174,11 +219,122 @@ export default function Navbar() {
     <nav className="navbar">
       <div className="navInner">
         <NavLink className="brand" to="/"><span className="brandMark">P</span><span>ProConnect</span></NavLink>
+        
+        {/* Global Search Bar */}
+        <div className={`navbarSearchContainer ${mobileSearchOpen ? "mobileOpen" : ""}`} ref={previewRef}>
+          <div className="searchBarWrapper">
+            <Icon name="search" size={17} className="searchIconPrefix" />
+            <input 
+              type="text" 
+              placeholder="Search people, posts, projects, jobs..." 
+              value={searchText}
+              onChange={e => { setSearchText(e.target.value); setShowPreview(true); }}
+              onFocus={() => setShowPreview(true)}
+              onKeyDown={handleSearchSubmit}
+            />
+            {searchText && (
+              <button type="button" className="clearSearchBtn" onClick={() => setSearchText("")} aria-label="Clear Search">✕</button>
+            )}
+          </div>
+          
+          <button 
+            type="button"
+            className="mobileSearchToggle" 
+            onClick={() => setMobileSearchOpen(!mobileSearchOpen)}
+            title="Toggle search"
+            aria-label="Toggle search"
+          >
+            <Icon name="search" size={20} />
+          </button>
+
+          {showPreview && searchText.trim().length >= 2 && (
+            <div className="searchPreviewDropdown">
+              {searchLoading ? (
+                <div className="previewStatus">Searching...</div>
+              ) : (
+                <div className="previewResults">
+                  {searchPreview?.people?.length > 0 && (
+                    <div className="previewSection">
+                      <span className="previewSectionTitle">People</span>
+                      {searchPreview.people.slice(0, 3).map(p => (
+                        <div key={p._id} className="previewItem" onClick={() => { setShowPreview(false); setMobileSearchOpen(false); navigate(`/profile/${p._id}`); }}>
+                          <Avatar name={p.name} src={p.avatar} size="xs" />
+                          <div className="previewItemMeta">
+                            <strong>{p.name}</strong>
+                            <span>{p.headline || "ProConnect member"}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {searchPreview?.projects?.length > 0 && (
+                    <div className="previewSection">
+                      <span className="previewSectionTitle">Projects</span>
+                      {searchPreview.projects.slice(0, 2).map(proj => (
+                        <div key={proj._id} className="previewItem" onClick={() => { setShowPreview(false); setMobileSearchOpen(false); navigate(`/projects/${proj._id}`); }}>
+                          <Icon name="code" size={14} style={{ color: "#475569" }} />
+                          <div className="previewItemMeta">
+                            <strong>{proj.title}</strong>
+                            <span>{proj.technologies?.slice(0, 3).join(", ")}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {searchPreview?.jobs?.length > 0 && (
+                    <div className="previewSection">
+                      <span className="previewSectionTitle">Jobs</span>
+                      {searchPreview.jobs.slice(0, 2).map(j => (
+                        <div key={j._id} className="previewItem" onClick={() => { setShowPreview(false); setMobileSearchOpen(false); navigate(`/jobs`); }}>
+                          <Icon name="briefcase" size={14} style={{ color: "#475569" }} />
+                          <div className="previewItemMeta">
+                            <strong>{j.title}</strong>
+                            <span>{j.company} · {j.location}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {searchPreview?.posts?.length > 0 && (
+                    <div className="previewSection">
+                      <span className="previewSectionTitle">Posts</span>
+                      {searchPreview.posts.slice(0, 2).map(post => (
+                        <div key={post._id} className="previewItem" onClick={() => { setShowPreview(false); setMobileSearchOpen(false); navigate(`/search?q=${encodeURIComponent(searchText.trim())}&type=posts`); }}>
+                          <Icon name="message" size={14} style={{ color: "#475569" }} />
+                          <div className="previewItemMeta">
+                            <strong>{post.author?.name}</strong>
+                            <span>{post.content.length > 50 ? post.content.substring(0, 50) + "..." : post.content}</span>
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  <div 
+                    className="seeAllResultsLink"
+                    onClick={() => {
+                      setShowPreview(false);
+                      setMobileSearchOpen(false);
+                      navigate(`/search?q=${encodeURIComponent(searchText.trim())}`);
+                    }}
+                  >
+                    See all results for "{searchText.trim()}" →
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
         <div className="navlinks">
           <NavLink to="/"><Icon name="home" size={18} /><span>Home</span></NavLink>
           <NavLink to="/network"><Icon name="network" size={18} /><span>My Network</span></NavLink>
           <NavLink to="/projects"><Icon name="folder" size={18} /><span>Projects</span></NavLink>
           <NavLink to="/jobs"><Icon name="briefcase" size={18} /><span>Jobs</span></NavLink>
+          <NavLink to="/saved"><Icon name="bookmark" size={18} /><span>Saved</span></NavLink>
           <NavLink to="/profile"><Icon name="user" size={18} /><span>Profile</span></NavLink>
           
           <NavLink to="/messages" className="navIconContainer">

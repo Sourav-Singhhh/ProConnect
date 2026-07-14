@@ -4,6 +4,7 @@ import { api } from "../api";
 import Avatar from "../components/Avatar";
 import Icon from "../components/Icon";
 import { getSocket } from "../socket";
+import Toast from "../components/Toast";
 
 const relativeTime = (date) => {
   if (!date) return "";
@@ -27,6 +28,7 @@ export default function Messages() {
   const [searchQuery, setSearchQuery] = useState("");
   const [sending, setSending] = useState(false);
   const [showMobileChat, setShowMobileChat] = useState(Boolean(initialConvId));
+  const [notice, setNotice] = useState(null);
 
   const messagesEndRef = useRef(null);
   
@@ -166,7 +168,7 @@ export default function Messages() {
         return prev;
       });
     } catch (err) {
-      alert(err.message || "Failed to send message");
+      setNotice({ message: err.message || "Failed to send message", kind: "error" });
     } finally {
       setSending(false);
     }
@@ -318,6 +320,7 @@ export default function Messages() {
           </div>
         )}
       </section>
+      <Toast message={notice?.message} kind={notice?.kind} onClose={() => setNotice(null)} />
     </div>
   );
 }

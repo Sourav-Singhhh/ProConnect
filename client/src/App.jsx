@@ -11,6 +11,8 @@ import Messages from "./pages/Messages";
 import Jobs from "./pages/Jobs";
 import Projects from "./pages/Projects";
 import ProjectDetails from "./pages/ProjectDetails";
+import SearchResults from "./pages/SearchResults";
+import SavedItems from "./pages/SavedItems";
 import { connectSocket } from "./socket";
 
 function Protected({ children }) {
@@ -43,6 +45,8 @@ export default function App() {
       <Route path="/jobs" element={<Shell><Jobs /></Shell>} />
       <Route path="/projects" element={<Shell><Projects /></Shell>} />
       <Route path="/projects/:projectId" element={<Shell><ProjectDetails /></Shell>} />
+      <Route path="/search" element={<Shell><SearchResults /></Shell>} />
+      <Route path="/saved" element={<Shell><SavedItems /></Shell>} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

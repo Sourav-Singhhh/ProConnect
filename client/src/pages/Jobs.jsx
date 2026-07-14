@@ -30,6 +30,7 @@ export default function Jobs() {
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
   const [notice, setNotice] = useState(null);
+  const [savedJobs, setSavedJobs] = useState({});
 
   // Filters State
   const [searchQuery, setSearchQuery] = useState("");
@@ -53,6 +54,7 @@ export default function Jobs() {
   // Apply Modal/Form State
   const [applyingJobId, setApplyingJobId] = useState(null);
   const [coverNote, setCoverNote] = useState("");
+  const [deleteJobConfirmId, setDeleteJobConfirmId] = useState(null);
 
   const loggedUser = JSON.parse(localStorage.getItem("user") || "{}");
   const myId = loggedUser.id || loggedUser._id;
@@ -61,6 +63,15 @@ export default function Jobs() {
   async function loadData() {
     setLoading(true);
     try {
+      // Load saved jobs map independently
+      api("/api/saved")
+        .then(savedData => {
+          const map = {};
+          (savedData.jobs || []).forEach(x => { map[x._id] = true; });
+          setSavedJobs(map);
+        })
+        .catch(err => console.error("Failed to fetch saved jobs mapping", err));
+
       if (activeTab === "discover") {
         // Query discoverable open jobs with current search/filter parameters
         let path = `/api/jobs?status=Open`;
@@ -174,10 +185,10 @@ export default function Jobs() {
 
   // Delete Job Post
   async function deleteJobPost(jobId) {
-    if (!window.confirm("Are you sure you want to delete this job post? This will delete all applications too.")) return;
     try {
       await api(`/api/jobs/${jobId}`, { method: "DELETE" });
       setNotice({ message: "Job post deleted successfully.", kind: "success" });
+      setDeleteJobConfirmId(null);
       loadData();
     } catch (err) {
       setNotice({ message: err.message, kind: "error" });
@@ -208,6 +219,26 @@ export default function Jobs() {
       });
       setNotice({ message: `Applicant status updated to ${nextStatus}.`, kind: "success" });
       loadApplicants(jobId);
+    } catch (err) {
+      setNotice({ message: err.message, kind: "error" });
+    }
+  }
+
+  async function toggleSaveJob(jobId) {
+    const isSaved = savedJobs[jobId];
+    try {
+      if (isSaved) {
+        await api(`/api/saved/job/${jobId}`, { method: "DELETE" });
+        setSavedJobs(prev => ({ ...prev, [jobId]: false }));
+        setNotice({ message: "Job removed from saved items.", kind: "success" });
+      } else {
+        await api("/api/saved", {
+          method: "POST",
+          body: JSON.stringify({ itemType: "job", itemId: jobId })
+        });
+        setSavedJobs(prev => ({ ...prev, [jobId]: true }));
+        setNotice({ message: "Job saved for later.", kind: "success" });
+      }
     } catch (err) {
       setNotice({ message: err.message, kind: "error" });
     }
@@ -333,7 +364,18 @@ export default function Jobs() {
                     </div>
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid #f2f5fa", paddingTop: "8px" }}>
                       <span className="muted tiny">Posted {relativeTime(job.createdAt)}</span>
-                      <button className="secondary compact" style={{ padding: "6px 12px", fontSize: "12px" }}>View Details</button>
+                      <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                        <button 
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); toggleSaveJob(job._id); }} 
+                          className="secondary compact" 
+                          style={{ padding: "6px", display: "flex", alignItems: "center", color: savedJobs[job._id] ? "#2454d8" : "#64748b" }}
+                          title={savedJobs[job._id] ? "Saved" : "Save"}
+                        >
+                          <Icon name="bookmark" size={15} fill={savedJobs[job._id] ? "currentColor" : "none"} />
+                        </button>
+                        <button className="secondary compact" style={{ padding: "6px 12px", fontSize: "12px" }}>View Details</button>
+                      </div>
                     </div>
                   </div>
                 );
@@ -349,12 +391,22 @@ export default function Jobs() {
                   <h2 style={{ margin: "0 0 4px" }}>{selectedJob.title}</h2>
                   <h4 style={{ margin: "0 0 10px", color: "#2454d8" }}>{selectedJob.company}</h4>
                 </div>
-                <button 
-                  onClick={() => setSelectedJob(null)} 
-                  style={{ border: 0, background: "transparent", fontSize: "20px", color: "#94a3b8" }}
-                >
-                  ✕
-                </button>
+                <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                  <button 
+                    type="button"
+                    onClick={() => toggleSaveJob(selectedJob._id)} 
+                    style={{ border: 0, background: "transparent", cursor: "pointer", color: savedJobs[selectedJob._id] ? "#2454d8" : "#94a3b8" }}
+                    title={savedJobs[selectedJob._id] ? "Saved" : "Save"}
+                  >
+                    <Icon name="bookmark" size={20} fill={savedJobs[selectedJob._id] ? "currentColor" : "none"} />
+                  </button>
+                  <button 
+                    onClick={() => setSelectedJob(null)} 
+                    style={{ border: 0, background: "transparent", fontSize: "20px", color: "#94a3b8" }}
+                  >
+                    ✕
+                  </button>
+                </div>
               </div>
 
               <div className="jobsSummaryStats" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "10px", padding: "12px 0", borderTop: "1px solid #eef1f5", borderBottom: "1px solid #eef1f5", margin: "8px 0" }}>
@@ -568,7 +620,7 @@ export default function Jobs() {
                     </span>
                   </div>
 
-                  <div style={{ display: "flex", gap: "10px", marginTop: "16px", borderTop: "1px solid #f2f5fa", paddingTop: "12px" }}>
+                  <div style={{ display: "flex", gap: "10px", marginTop: "16px", borderTop: "1px solid #f2f5fa", paddingTop: "12px", alignItems: "center" }}>
                     <button className="primary compact" onClick={() => loadApplicants(job._id)}>
                       View Applicants
                     </button>
@@ -578,9 +630,36 @@ export default function Jobs() {
                     <button className="secondary compact" onClick={() => toggleJobStatus(job._id, job.status)}>
                       {job.status === "Open" ? "Close Post" : "Open Post"}
                     </button>
-                    <button className="secondary compact dangerActionBtn" style={{ marginLeft: "auto", border: "1px solid #fecdd3", color: "#e11d48", background: "#fff5f5" }} onClick={() => deleteJobPost(job._id)}>
-                      Delete
-                    </button>
+                    
+                    {deleteJobConfirmId === job._id ? (
+                      <div className="inlineDeleteConfirm" style={{ display: "flex", alignItems: "center", gap: "8px", background: "#fef2f2", padding: "6px 12px", borderRadius: "6px", border: "1px solid #fee2e2", marginLeft: "auto" }}>
+                        <span style={{ fontSize: "12px", color: "#991b1b", fontWeight: "500" }}>Confirm Delete?</span>
+                        <button 
+                          type="button"
+                          className="dangerAction smallBtn" 
+                          style={{ padding: "4px 8px", background: "#dc2626", color: "white", border: "none", borderRadius: "4px", fontSize: "11px", cursor: "pointer" }}
+                          onClick={() => deleteJobPost(job._id)}
+                        >
+                          Yes
+                        </button>
+                        <button 
+                          type="button"
+                          className="secondary smallBtn" 
+                          style={{ padding: "4px 8px", fontSize: "11px" }}
+                          onClick={() => setDeleteJobConfirmId(null)}
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button 
+                        className="secondary compact dangerActionBtn" 
+                        style={{ marginLeft: "auto", border: "1px solid #fecdd3", color: "#e11d48", background: "#fff5f5" }} 
+                        onClick={() => setDeleteJobConfirmId(job._id)}
+                      >
+                        Delete
+                      </button>
+                    )}
                   </div>
                 </div>
               ))

@@ -1,6 +1,7 @@
 const express = require("express");
 const Post = require("../models/Post");
 const Notification = require("../models/Notification");
+const SavedItem = require("../models/SavedItem");
 const verifyToken = require("../middleware/authMiddleware");
 
 const router = express.Router();
@@ -126,6 +127,7 @@ router.delete("/:postId", verifyToken, async (req, res) => {
         }
 
         await post.deleteOne();
+        await SavedItem.deleteMany({ post: post._id });
         res.json({ message: "Post deleted successfully" });
     } catch (error) {
         console.error(error);

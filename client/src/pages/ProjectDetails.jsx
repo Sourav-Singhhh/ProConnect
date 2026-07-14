@@ -18,6 +18,7 @@ export default function ProjectDetails() {
   const [submittingComment, setSubmittingComment] = useState(false);
   const [togglingLike, setTogglingLike] = useState(false);
   const [notice, setNotice] = useState(null);
+  const [isSaved, setIsSaved] = useState(false);
 
   // Inline delete confirmation state
   const [deleteConfirm, setDeleteConfirm] = useState(false);
@@ -34,9 +35,19 @@ export default function ProjectDetails() {
     }
   };
 
+  const checkSavedStatus = async () => {
+    try {
+      const data = await api(`/api/saved/check/project/${projectId}`);
+      setIsSaved(data.saved);
+    } catch (err) {
+      console.error("Failed to check project saved state", err);
+    }
+  };
+
   useEffect(() => {
     if (projectId) {
       fetchProject();
+      checkSavedStatus();
     }
   }, [projectId]);
 
@@ -93,6 +104,25 @@ export default function ProjectDetails() {
       }));
       setNotice({ message: "Comment deleted.", kind: "success" });
       setDeleteCommentId(null);
+    } catch (err) {
+      setNotice({ message: err.message, kind: "error" });
+    }
+  };
+
+  const handleToggleSave = async () => {
+    try {
+      if (isSaved) {
+        await api(`/api/saved/project/${projectId}`, { method: "DELETE" });
+        setIsSaved(false);
+        setNotice({ message: "Project removed from saved items.", kind: "success" });
+      } else {
+        await api("/api/saved", {
+          method: "POST",
+          body: JSON.stringify({ itemType: "project", itemId: projectId })
+        });
+        setIsSaved(true);
+        setNotice({ message: "Project saved for later.", kind: "success" });
+      }
     } catch (err) {
       setNotice({ message: err.message, kind: "error" });
     }
@@ -202,6 +232,7 @@ export default function ProjectDetails() {
           <div className="projectDetailsActionsRow" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid #edf0f5", borderBottom: "1px solid #edf0f5", padding: "12px 0", margin: "10px 0" }}>
             <div style={{ display: "flex", gap: "16px" }}>
               <button 
+                type="button"
                 className={`likeBtn ${userHasLiked ? "liked" : ""}`} 
                 onClick={handleLike}
                 style={{ background: "none", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: "6px", fontSize: "14px", color: userHasLiked ? "#dc2626" : "#4b5563", fontWeight: "600" }}
@@ -213,6 +244,14 @@ export default function ProjectDetails() {
                 <Icon name="comment" size={20} />
                 <span>Comments ({project.comments?.length || 0})</span>
               </span>
+              <button 
+                type="button"
+                onClick={handleToggleSave}
+                style={{ background: "none", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: "6px", fontSize: "14px", color: isSaved ? "#2454d8" : "#4b5563", fontWeight: "600" }}
+              >
+                <Icon name="bookmark" size={20} fill={isSaved ? "currentColor" : "none"} stroke={2.1} />
+                <span>{isSaved ? "Saved" : "Save"}</span>
+              </button>
             </div>
 
             <div style={{ display: "flex", gap: "12px" }}>

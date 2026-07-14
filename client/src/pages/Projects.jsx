@@ -13,6 +13,7 @@ export default function Projects() {
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [notice, setNotice] = useState(null);
+  const [savedProjects, setSavedProjects] = useState({});
   
   // Inline delete confirmation state
   const [deleteConfirmId, setDeleteConfirmId] = useState(null);
@@ -33,6 +34,11 @@ export default function Projects() {
     try {
       const data = await api(`/api/projects/user/${myId}`);
       setProjects(data);
+      
+      const savedData = await api("/api/saved");
+      const map = {};
+      (savedData.projects || []).forEach(x => { map[x._id] = true; });
+      setSavedProjects(map);
     } catch (err) {
       setNotice({ message: err.message, kind: "error" });
     } finally {
@@ -181,6 +187,26 @@ export default function Projects() {
     }
   };
 
+  const toggleSaveProject = async (projId) => {
+    const isSaved = savedProjects[projId];
+    try {
+      if (isSaved) {
+        await api(`/api/saved/project/${projId}`, { method: "DELETE" });
+        setSavedProjects(prev => ({ ...prev, [projId]: false }));
+        setNotice({ message: "Project removed from saved items.", kind: "success" });
+      } else {
+        await api("/api/saved", {
+          method: "POST",
+          body: JSON.stringify({ itemType: "project", itemId: projId })
+        });
+        setSavedProjects(prev => ({ ...prev, [projId]: true }));
+        setNotice({ message: "Project saved for later.", kind: "success" });
+      }
+    } catch (err) {
+      setNotice({ message: err.message, kind: "error" });
+    }
+  };
+
   return (
     <>
       <div className="projectsPage" style={{ maxWidth: "800px", margin: "0 auto", padding: "20px" }}>
@@ -303,7 +329,7 @@ export default function Projects() {
         {/* Projects Listing */}
         {loading ? (
           <div className="card empty"><p>Loading your projects...</p></div>
-        ) : projects.length === 0 ? (
+        ) : (projects.length === 0 && !showForm) ? (
           <div className="card empty" style={{ padding: "40px 20px" }}>
             <div className="emptyIcon"><Icon name="code" size={32} /></div>
             <h3>No projects posted yet</h3>
@@ -350,6 +376,15 @@ export default function Projects() {
                     <span style={{ display: "flex", alignItems: "center", gap: "4px" }}>
                       <Icon name="comment" size={15} /> {p.comments?.length || 0}
                     </span>
+                    <button 
+                      type="button"
+                      onClick={() => toggleSaveProject(p._id)} 
+                      style={{ background: "none", border: "none", padding: 0, cursor: "pointer", display: "flex", alignItems: "center", gap: "4px", fontSize: "13px", color: savedProjects[p._id] ? "#2454d8" : "#6b7280" }}
+                      title={savedProjects[p._id] ? "Saved" : "Save"}
+                    >
+                      <Icon name="bookmark" size={15} fill={savedProjects[p._id] ? "currentColor" : "none"} />
+                      <span>{savedProjects[p._id] ? "Saved" : "Save"}</span>
+                    </button>
                     {p.githubUrl && (
                       <a href={p.githubUrl} target="_blank" rel="noreferrer" className="textLink small" style={{ display: "flex", alignItems: "center", gap: "4px" }}>
                         <Icon name="link" size={13} /> GitHub

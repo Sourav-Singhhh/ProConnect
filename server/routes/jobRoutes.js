@@ -3,6 +3,7 @@ const Job = require("../models/Job");
 const JobApplication = require("../models/JobApplication");
 const Notification = require("../models/Notification");
 const User = require("../models/User");
+const SavedItem = require("../models/SavedItem");
 const verifyToken = require("../middleware/authMiddleware");
 
 const router = express.Router();
@@ -199,11 +200,12 @@ router.delete("/:jobId", verifyToken, async (req, res) => {
             return res.status(403).send("Unauthorized to delete this job post");
         }
 
-        // Deletion Cleanup: Remove associated applications and notifications to avoid orphans
+        // Deletion Cleanup: Remove associated applications, notifications and saved items to avoid orphans
         await Promise.all([
             Job.deleteOne({ _id: job._id }),
             JobApplication.deleteMany({ job: job._id }),
-            Notification.deleteMany({ relatedJob: job._id })
+            Notification.deleteMany({ relatedJob: job._id }),
+            SavedItem.deleteMany({ job: job._id })
         ]);
 
         res.json({ message: "Job post and associated applications deleted successfully" });

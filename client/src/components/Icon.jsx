@@ -15,9 +15,10 @@ const paths = {
   message: "M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z",
   briefcase: "M16 8V6a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2M2 8h20v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8z M2 12h20",
   folder: "M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z",
-  code: "m18 16 4-4-4-4M6 8l-4 4 4 4M14.5 4l-5 16"
+  code: "m18 16 4-4-4-4M6 8l-4 4 4 4M14.5 4l-5 16",
+  bookmark: "M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"
 };
 
-export default function Icon({ name, size = 20, stroke = 1.9, className = "" }) {
-  return <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]} /></svg>;
+export default function Icon({ name, size = 20, stroke = 1.9, fill = "none", className = "" }) {
+  return <svg className={className} width={size} height={size} viewBox="0 0 24 24" fill={fill} stroke="currentColor" strokeWidth={stroke} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={paths[name]} /></svg>;
 }

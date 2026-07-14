@@ -5,6 +5,7 @@ import Avatar from "../components/Avatar";
 import Icon from "../components/Icon";
 import { ProfileSkeleton } from "../components/Skeleton";
 import ProfileSections from "../components/ProfileSections";
+import Toast from "../components/Toast";
 
 export default function PublicProfile() {
   const { userId } = useParams();
@@ -14,6 +15,7 @@ export default function PublicProfile() {
   const [projects, setProjects] = useState([]);
   const [projectsLoading, setProjectsLoading] = useState(true);
   const [projectsError, setProjectsError] = useState("");
+  const [notice, setNotice] = useState(null);
   
   const loggedUser = JSON.parse(localStorage.getItem("user") || "{}");
   const myId = loggedUser.id || loggedUser._id;
@@ -58,7 +60,7 @@ export default function PublicProfile() {
       });
       navigate(`/messages?conversationId=${conv._id}`);
     } catch (err) {
-      alert(err.message || "Failed to start conversation");
+      setNotice({ message: err.message || "Failed to start conversation", kind: "error" });
     }
   }
 
@@ -122,6 +124,7 @@ export default function PublicProfile() {
           </div>
         )}
       </section>
+      <Toast message={notice?.message} kind={notice?.kind} onClose={() => setNotice(null)} />
     </div>
   );
 }
