@@ -18,7 +18,27 @@ const userSchema = new mongoose.Schema(
                 type: mongoose.Schema.Types.ObjectId,
                 ref: "User"
             }
-        ]
+        ],
+        role: {
+            type: String,
+            enum: ["user", "admin"],
+            default: "user"
+        },
+        accountStatus: {
+            type: String,
+            enum: ["active", "suspended"],
+            default: "active"
+        },
+        suspendedAt: {
+            type: Date
+        },
+        suspendedBy: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User"
+        },
+        suspensionReason: {
+            type: String
+        }
     },
     { timestamps: true }
 );

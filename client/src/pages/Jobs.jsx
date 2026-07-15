@@ -4,6 +4,7 @@ import { api } from "../api";
 import Avatar from "../components/Avatar";
 import Icon from "../components/Icon";
 import Toast from "../components/Toast";
+import ReportModal from "../components/ReportModal";
 
 const relativeTime = (date) => {
   if (!date) return "";
@@ -31,6 +32,7 @@ export default function Jobs() {
   const [actionLoading, setActionLoading] = useState(false);
   const [notice, setNotice] = useState(null);
   const [savedJobs, setSavedJobs] = useState({});
+  const [reportingJobId, setReportingJobId] = useState(null);
 
   // Filters State
   const [searchQuery, setSearchQuery] = useState("");
@@ -78,7 +80,7 @@ export default function Jobs() {
         if (searchQuery) path += `&search=${encodeURIComponent(searchQuery)}`;
         if (workplaceFilter) path += `&workplaceType=${encodeURIComponent(workplaceFilter)}`;
         if (employmentFilter) path += `&employmentType=${encodeURIComponent(employmentFilter)}`;
-        
+
         const data = await api(path);
         setJobs(data);
       } else if (activeTab === "applications") {
@@ -170,7 +172,7 @@ export default function Jobs() {
       setNotice({ message: "Application submitted successfully!", kind: "success" });
       setApplyingJobId(null);
       setCoverNote("");
-      
+
       // Update selected job state locally
       if (selectedJob && selectedJob._id === applyingJobId) {
         setSelectedJob(prev => ({ ...prev, hasApplied: true, applicationStatus: "Applied" }));
@@ -271,20 +273,20 @@ export default function Jobs() {
       </div>
 
       <div className="networkTabs" style={{ marginBottom: "24px" }}>
-        <button 
-          className={activeTab === "discover" ? "active" : ""} 
+        <button
+          className={activeTab === "discover" ? "active" : ""}
           onClick={() => setSearchParams({ tab: "discover" })}
         >
           Discover Jobs
         </button>
-        <button 
-          className={activeTab === "applications" ? "active" : ""} 
+        <button
+          className={activeTab === "applications" ? "active" : ""}
           onClick={() => setSearchParams({ tab: "applications" })}
         >
           My Applications
         </button>
-        <button 
-          className={activeTab === "posts" ? "active" : ""} 
+        <button
+          className={activeTab === "posts" ? "active" : ""}
           onClick={() => setSearchParams({ tab: "posts" })}
         >
           My Job Posts
@@ -294,20 +296,20 @@ export default function Jobs() {
       {/* DISCOVER JOBS TAB */}
       {activeTab === "discover" && (
         <div style={{ display: "grid", gridTemplateColumns: selectedJob ? "1fr 1fr" : "1fr", gap: "24px", alignItems: "start" }}>
-          
+
           <div className="stack">
             {/* Search and Filters Bar */}
             <div className="card" style={{ display: "grid", gridTemplateColumns: "1fr auto auto", gap: "12px", padding: "16px" }}>
               <label className="networkSearch" style={{ width: "100%", border: "1px solid #dce3ed" }}>
                 <Icon name="search" size={18} />
-                <input 
-                  placeholder="Search job title or company..." 
+                <input
+                  placeholder="Search job title or company..."
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
                 />
               </label>
-              <select 
-                value={workplaceFilter} 
+              <select
+                value={workplaceFilter}
                 onChange={e => setWorkplaceFilter(e.target.value)}
                 style={{ padding: "8px 12px", border: "1px solid #dce3ed", borderRadius: "10px", outline: "none", fontSize: "13px" }}
               >
@@ -316,8 +318,8 @@ export default function Jobs() {
                 <option value="Hybrid">Hybrid</option>
                 <option value="Remote">Remote</option>
               </select>
-              <select 
-                value={employmentFilter} 
+              <select
+                value={employmentFilter}
                 onChange={e => setEmploymentFilter(e.target.value)}
                 style={{ padding: "8px 12px", border: "1px solid #dce3ed", borderRadius: "10px", outline: "none", fontSize: "13px" }}
               >
@@ -341,9 +343,9 @@ export default function Jobs() {
               jobs.map(job => {
                 const isSelected = selectedJob?._id === job._id;
                 return (
-                  <div 
-                    key={job._id} 
-                    className={`card post ${isSelected ? "selectedJobCard" : ""}`} 
+                  <div
+                    key={job._id}
+                    className={`card post ${isSelected ? "selectedJobCard" : ""}`}
                     onClick={() => setSelectedJob(job)}
                     style={{ cursor: "pointer", transition: "border 0.2s" }}
                   >
@@ -365,10 +367,10 @@ export default function Jobs() {
                     <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid #f2f5fa", paddingTop: "8px" }}>
                       <span className="muted tiny">Posted {relativeTime(job.createdAt)}</span>
                       <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-                        <button 
+                        <button
                           type="button"
-                          onClick={(e) => { e.stopPropagation(); toggleSaveJob(job._id); }} 
-                          className="secondary compact" 
+                          onClick={(e) => { e.stopPropagation(); toggleSaveJob(job._id); }}
+                          className="secondary compact"
                           style={{ padding: "6px", display: "flex", alignItems: "center", color: savedJobs[job._id] ? "#2454d8" : "#64748b" }}
                           title={savedJobs[job._id] ? "Saved" : "Save"}
                         >
@@ -392,16 +394,26 @@ export default function Jobs() {
                   <h4 style={{ margin: "0 0 10px", color: "#2454d8" }}>{selectedJob.company}</h4>
                 </div>
                 <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
-                  <button 
+                  {String(selectedJob.creator?._id || selectedJob.creator) !== String(myId) && (
+                    <button
+                      type="button"
+                      onClick={() => setReportingJobId(selectedJob._id)}
+                      style={{ border: 0, background: "transparent", cursor: "pointer", color: "#dc2626" }}
+                      title="Report Job"
+                    >
+                      <Icon name="flag" size={19} />
+                    </button>
+                  )}
+                  <button
                     type="button"
-                    onClick={() => toggleSaveJob(selectedJob._id)} 
+                    onClick={() => toggleSaveJob(selectedJob._id)}
                     style={{ border: 0, background: "transparent", cursor: "pointer", color: savedJobs[selectedJob._id] ? "#2454d8" : "#94a3b8" }}
                     title={savedJobs[selectedJob._id] ? "Saved" : "Save"}
                   >
                     <Icon name="bookmark" size={20} fill={savedJobs[selectedJob._id] ? "currentColor" : "none"} />
                   </button>
-                  <button 
-                    onClick={() => setSelectedJob(null)} 
+                  <button
+                    onClick={() => setSelectedJob(null)}
                     style={{ border: 0, background: "transparent", fontSize: "20px", color: "#94a3b8" }}
                   >
                     ✕
@@ -475,7 +487,7 @@ export default function Jobs() {
                 <form onSubmit={submitApplication} style={{ display: "grid", gap: "10px", marginTop: "12px" }}>
                   <label className="small" style={{ fontWeight: 700 }}>
                     Add a short cover note (optional)
-                    <textarea 
+                    <textarea
                       placeholder="Why are you a good fit for this role?"
                       value={coverNote}
                       onChange={e => setCoverNote(e.target.value)}
@@ -532,8 +544,8 @@ export default function Jobs() {
                   <span className={`statusTag ${app.status.toLowerCase()}`} style={{ marginRight: "10px" }}>
                     {app.status}
                   </span>
-                  <button 
-                    className="secondary compact" 
+                  <button
+                    className="secondary compact"
                     onClick={() => setSelectedJob({ ...app.job, hasApplied: true, applicationStatus: app.status })}
                   >
                     View Job details
@@ -548,7 +560,7 @@ export default function Jobs() {
       {/* MY JOB POSTS TAB */}
       {activeTab === "posts" && (
         <div style={{ display: "grid", gridTemplateColumns: activeApplicantJobId ? "1fr 1fr" : "1fr", gap: "24px", alignItems: "start" }}>
-          
+
           <div className="stack">
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "8px" }}>
               <h2>My Opportunities</h2>
@@ -562,11 +574,11 @@ export default function Jobs() {
             {isPosting ? (
               <form className="card professionalForm" onSubmit={handleFormSubmit} style={{ display: "grid", gap: "14px" }}>
                 <h3>{editingJobId ? "Edit Opportunity" : "Post Opportunity"}</h3>
-                
+
                 <label>Job Title *<input value={form.title} onChange={e => setForm({...form, title: e.target.value})} placeholder="e.g. Frontend Engineer, Product Intern" required /></label>
                 <label>Company Name *<input value={form.company} onChange={e => setForm({...form, company: e.target.value})} placeholder="e.g. Google, Acme Corp" required /></label>
                 <label>Location *<input value={form.location} onChange={e => setForm({...form, location: e.target.value})} placeholder="e.g. New York, NY, Remote" required /></label>
-                
+
                 <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px" }}>
                   <label>Workplace Type *
                     <select value={form.workplaceType} onChange={e => setForm({...form, workplaceType: e.target.value})} style={{ width: "100%", padding: "12px 13px", border: "1px solid #dce3ed", borderRadius: "10px", outline: "none" }}>
@@ -630,21 +642,21 @@ export default function Jobs() {
                     <button className="secondary compact" onClick={() => toggleJobStatus(job._id, job.status)}>
                       {job.status === "Open" ? "Close Post" : "Open Post"}
                     </button>
-                    
+
                     {deleteJobConfirmId === job._id ? (
                       <div className="inlineDeleteConfirm" style={{ display: "flex", alignItems: "center", gap: "8px", background: "#fef2f2", padding: "6px 12px", borderRadius: "6px", border: "1px solid #fee2e2", marginLeft: "auto" }}>
                         <span style={{ fontSize: "12px", color: "#991b1b", fontWeight: "500" }}>Confirm Delete?</span>
-                        <button 
+                        <button
                           type="button"
-                          className="dangerAction smallBtn" 
+                          className="dangerAction smallBtn"
                           style={{ padding: "4px 8px", background: "#dc2626", color: "white", border: "none", borderRadius: "4px", fontSize: "11px", cursor: "pointer" }}
                           onClick={() => deleteJobPost(job._id)}
                         >
                           Yes
                         </button>
-                        <button 
+                        <button
                           type="button"
-                          className="secondary smallBtn" 
+                          className="secondary smallBtn"
                           style={{ padding: "4px 8px", fontSize: "11px" }}
                           onClick={() => setDeleteJobConfirmId(null)}
                         >
@@ -652,9 +664,9 @@ export default function Jobs() {
                         </button>
                       </div>
                     ) : (
-                      <button 
-                        className="secondary compact dangerActionBtn" 
-                        style={{ marginLeft: "auto", border: "1px solid #fecdd3", color: "#e11d48", background: "#fff5f5" }} 
+                      <button
+                        className="secondary compact dangerActionBtn"
+                        style={{ marginLeft: "auto", border: "1px solid #fecdd3", color: "#e11d48", background: "#fff5f5" }}
                         onClick={() => setDeleteJobConfirmId(job._id)}
                       >
                         Delete
@@ -674,8 +686,8 @@ export default function Jobs() {
                   <h3 style={{ margin: 0 }}>Applicants list</h3>
                   <span className="muted tiny">Screen candidates and update application progress</span>
                 </div>
-                <button 
-                  onClick={() => { setActiveApplicantJobId(null); setApplicants([]); }} 
+                <button
+                  onClick={() => { setActiveApplicantJobId(null); setApplicants([]); }}
                   style={{ border: 0, background: "transparent", fontSize: "20px", color: "#94a3b8" }}
                 >
                   ✕
@@ -712,22 +724,22 @@ export default function Jobs() {
 
                       <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
                         <span className="muted tiny" style={{ fontWeight: 700 }}>Action:</span>
-                        <button 
-                          className="secondary compact" 
+                        <button
+                          className="secondary compact"
                           style={{ padding: "4px 8px", fontSize: "11px" }}
                           onClick={() => updateApplicantStatus(activeApplicantJobId, app._id, "Reviewing")}
                         >
                           Reviewing
                         </button>
-                        <button 
-                          className="secondary compact" 
+                        <button
+                          className="secondary compact"
                           style={{ padding: "4px 8px", fontSize: "11px", background: "#ecfdf5", color: "#065f46" }}
                           onClick={() => updateApplicantStatus(activeApplicantJobId, app._id, "Shortlisted")}
                         >
                           Shortlist
                         </button>
-                        <button 
-                          className="secondary compact" 
+                        <button
+                          className="secondary compact"
                           style={{ padding: "4px 8px", fontSize: "11px", background: "#fef2f2", color: "#991b1b" }}
                           onClick={() => updateApplicantStatus(activeApplicantJobId, app._id, "Rejected")}
                         >
@@ -743,7 +755,14 @@ export default function Jobs() {
 
         </div>
       )}
-
+      {reportingJobId && (
+        <ReportModal
+          targetType="job"
+          targetId={reportingJobId}
+          onClose={() => setReportingJobId(null)}
+          onSuccess={(msg) => setNotice({ message: msg, kind: "success" })}
+        />
+      )}
       <Toast message={notice?.message} kind={notice?.kind} onClose={() => setNotice(null)} />
     </>
   );

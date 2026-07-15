@@ -5,6 +5,7 @@ import Avatar from "../components/Avatar";
 import Icon from "../components/Icon";
 import { FeedSkeleton } from "../components/Skeleton";
 import Toast from "../components/Toast";
+import ReportModal from "../components/ReportModal";
 
 const relativeTime = (date) => {
   const minutes = Math.floor((Date.now() - new Date(date)) / 60000);
@@ -27,6 +28,7 @@ export default function Feed() {
   const [openMenu, setOpenMenu] = useState(null);
   const [editing, setEditing] = useState(null);
   const [editContent, setEditContent] = useState("");
+  const [reportingPostId, setReportingPostId] = useState(null);
   const [savingEdit, setSavingEdit] = useState(false);
   const [activeJobsCount, setActiveJobsCount] = useState(0);
   const [activeAppsCount, setActiveAppsCount] = useState(0);
@@ -37,18 +39,18 @@ export default function Feed() {
 
   async function load() {
     setLoading(true);
-    try { 
+    try {
       const [feed, me, jobs, applications] = await Promise.all([
-        api("/api/posts"), 
-        api("/api/users/my-profile"), 
+        api("/api/posts"),
+        api("/api/users/my-profile"),
         api("/api/jobs"),
         api("/api/jobs/applications")
-      ]); 
-      setPosts(feed); 
-      setProfile(me); 
+      ]);
+      setPosts(feed);
+      setProfile(me);
       setActiveJobsCount(jobs.length);
       setActiveAppsCount(applications.length);
-      
+
       const filtered = jobs.filter(j => j.status === "Open" && String(j.creator?._id || j.creator) !== String(me._id));
       setRecommendedJobs(filtered.slice(0, 2));
 
@@ -85,103 +87,103 @@ export default function Feed() {
         })
         .catch(err => console.error("Failed to fetch saved posts mapping", err));
 
-    } catch (err) { 
-      setNotice({ message: err.message, kind: "error" }); 
-    } finally { 
-      setLoading(false); 
+    } catch (err) {
+      setNotice({ message: err.message, kind: "error" });
+    } finally {
+      setLoading(false);
     }
   }
 
-  useEffect(() => { 
-    load(); 
+  useEffect(() => {
+    load();
   }, []);
 
-  function selectPostImage(event) { 
-    const file = event.target.files?.[0]; 
-    if (!file) return; 
-    if (!file.type.startsWith("image/") || file.size > 2 * 1024 * 1024) { 
-      setNotice({ message: "Choose an image smaller than 2 MB.", kind: "error" }); 
-      return; 
-    } 
-    const reader = new FileReader(); 
-    reader.onload = () => setPostImage(reader.result); 
-    reader.readAsDataURL(file); 
+  function selectPostImage(event) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    if (!file.type.startsWith("image/") || file.size > 2 * 1024 * 1024) {
+      setNotice({ message: "Choose an image smaller than 2 MB.", kind: "error" });
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => setPostImage(reader.result);
+    reader.readAsDataURL(file);
   }
 
-  async function createPost(e) { 
-    e.preventDefault(); 
-    if (!content.trim()) return; 
-    setPosting(true); 
-    try { 
-      await api("/api/posts", { 
-        method: "POST", 
-        body: JSON.stringify({ content, image: postImage }) 
-      }); 
-      setContent(""); 
-      setPostImage(""); 
-      setNotice({ message: "Your update has been published.", kind: "success" }); 
-      await load(); 
-    } catch (err) { 
-      setNotice({ message: err.message, kind: "error" }); 
-    } finally { 
-      setPosting(false); 
-    } 
+  async function createPost(e) {
+    e.preventDefault();
+    if (!content.trim()) return;
+    setPosting(true);
+    try {
+      await api("/api/posts", {
+        method: "POST",
+        body: JSON.stringify({ content, image: postImage })
+      });
+      setContent("");
+      setPostImage("");
+      setNotice({ message: "Your update has been published.", kind: "success" });
+      await load();
+    } catch (err) {
+      setNotice({ message: err.message, kind: "error" });
+    } finally {
+      setPosting(false);
+    }
   }
 
-  async function toggleLike(id) { 
-    try { 
-      await api(`/api/posts/${id}/like`, { method: "PUT" }); 
-      await load(); 
-    } catch (err) { 
-      setNotice({ message: err.message, kind: "error" }); 
-    } 
+  async function toggleLike(id) {
+    try {
+      await api(`/api/posts/${id}/like`, { method: "PUT" });
+      await load();
+    } catch (err) {
+      setNotice({ message: err.message, kind: "error" });
+    }
   }
 
-  async function addComment(e, id) { 
-    e.preventDefault(); 
-    const text = comments[id] || ""; 
-    if (!text.trim()) return; 
-    try { 
-      await api(`/api/posts/${id}/comments`, { 
-        method: "POST", 
-        body: JSON.stringify({ text }) 
-      }); 
-      setComments({ ...comments, [id]: "" }); 
-      await load(); 
-    } catch (err) { 
-      setNotice({ message: err.message, kind: "error" }); 
-    } 
+  async function addComment(e, id) {
+    e.preventDefault();
+    const text = comments[id] || "";
+    if (!text.trim()) return;
+    try {
+      await api(`/api/posts/${id}/comments`, {
+        method: "POST",
+        body: JSON.stringify({ text })
+      });
+      setComments({ ...comments, [id]: "" });
+      await load();
+    } catch (err) {
+      setNotice({ message: err.message, kind: "error" });
+    }
   }
 
-  async function saveEdit(e, id) { 
-    e.preventDefault(); 
-    if (!editContent.trim()) return; 
-    setSavingEdit(true); 
-    try { 
-      await api(`/api/posts/${id}`, { 
-        method: "PUT", 
-        body: JSON.stringify({ content: editContent }) 
-      }); 
-      setEditing(null); 
-      setNotice({ message: "Your post has been updated.", kind: "success" }); 
-      await load(); 
-    } catch (err) { 
-      setNotice({ message: err.message, kind: "error" }); 
-    } finally { 
-      setSavingEdit(false); 
-    } 
+  async function saveEdit(e, id) {
+    e.preventDefault();
+    if (!editContent.trim()) return;
+    setSavingEdit(true);
+    try {
+      await api(`/api/posts/${id}`, {
+        method: "PUT",
+        body: JSON.stringify({ content: editContent })
+      });
+      setEditing(null);
+      setNotice({ message: "Your post has been updated.", kind: "success" });
+      await load();
+    } catch (err) {
+      setNotice({ message: err.message, kind: "error" });
+    } finally {
+      setSavingEdit(false);
+    }
   }
 
-  async function deletePost(id) { 
-    try { 
-      await api(`/api/posts/${id}`, { method: "DELETE" }); 
-      setOpenMenu(null); 
+  async function deletePost(id) {
+    try {
+      await api(`/api/posts/${id}`, { method: "DELETE" });
+      setOpenMenu(null);
       setDeleteConfirmPostId(null);
-      setNotice({ message: "Your post has been deleted.", kind: "success" }); 
-      await load(); 
-    } catch (err) { 
-      setNotice({ message: err.message, kind: "error" }); 
-    } 
+      setNotice({ message: "Your post has been deleted.", kind: "success" });
+      await load();
+    } catch (err) {
+      setNotice({ message: err.message, kind: "error" });
+    }
   }
 
   async function toggleSavePost(postId) {
@@ -260,7 +262,7 @@ export default function Feed() {
           <Avatar name={profile?.name} src={profile?.avatar} size="lg" className="miniProfileAvatar" />
           <h3>{profile?.name || "ProConnect member"}</h3>
           <p className="muted small">{profile?.headline || "Add a professional headline"}</p>
-          
+
           <div className="profileCompletion">
             <div className="completionText">
               <span>Profile Strength</span>
@@ -303,11 +305,11 @@ export default function Feed() {
           <form className="card composer" onSubmit={createPost}>
             <div className="composerTop">
               <Avatar name={profile?.name} src={profile?.avatar}/>
-              <textarea 
-                maxLength="1000" 
-                placeholder="Share a project, milestone or professional update…" 
-                value={content} 
-                onChange={e => setContent(e.target.value)} 
+              <textarea
+                maxLength="1000"
+                placeholder="Share a project, milestone or professional update…"
+                value={content}
+                onChange={e => setContent(e.target.value)}
               />
             </div>
             {postImage && (
@@ -334,11 +336,11 @@ export default function Feed() {
             <FeedSkeleton />
           ) : (
             <div className="stack">
-              {posts.map(post => { 
-                const liked = post.likes?.some(id => String(id) === String(profile?._id)); 
-                const isOwner = String(post.author?._id) === String(profile?._id); 
-                const isEditing = editing === post._id; 
-                
+              {posts.map(post => {
+                const liked = post.likes?.some(id => String(id) === String(profile?._id));
+                const isOwner = String(post.author?._id) === String(profile?._id);
+                const isEditing = editing === post._id;
+
                 return (
                   <article className="card post" key={post._id}>
                     <div className="postHeader">
@@ -350,53 +352,59 @@ export default function Feed() {
                           <div className="muted tiny">{relativeTime(post.createdAt)} · <span className="visibility">Public</span></div>
                         </div>
                       </div>
-                      {isOwner && (
-                        <div className="postMenu">
-                          <button 
-                            className="iconButton" 
-                            onClick={() => setOpenMenu(openMenu === post._id ? null : post._id)} 
-                            aria-label="Post options" 
-                            aria-expanded={openMenu === post._id}
-                          >
-                            <Icon name="more" />
-                          </button>
-                          {openMenu === post._id && (
-                            <div className="postDropdown" style={{ display: "flex", flexDirection: "column", minWidth: "150px" }}>
-                              <button onClick={() => { setEditing(post._id); setEditContent(post.content); setOpenMenu(null); }}>
-                                Edit Post
-                              </button>
-                              
-                              {deleteConfirmPostId === post._id ? (
-                                <div className="inlineDeleteConfirm" style={{ display: "flex", flexDirection: "column", gap: "6px", background: "#fef2f2", padding: "8px", borderRadius: "6px", border: "1px solid #fee2e2", margin: "4px" }}>
-                                  <span style={{ fontSize: "11px", color: "#991b1b", fontWeight: "600", textAlign: "center" }}>Delete post?</span>
-                                  <div style={{ display: "flex", gap: "6px" }}>
-                                    <button 
-                                      type="button" 
-                                      className="dangerAction smallBtn" 
-                                      style={{ padding: "4px 8px", background: "#dc2626", color: "white", border: "none", borderRadius: "4px", fontSize: "11px", cursor: "pointer", flex: 1 }}
-                                      onClick={() => deletePost(post._id)}
-                                    >
-                                      Yes
-                                    </button>
-                                    <button 
-                                      type="button" 
-                                      className="secondary smallBtn" 
-                                      style={{ padding: "4px 8px", fontSize: "11px", flex: 1 }}
-                                      onClick={() => setDeleteConfirmPostId(null)}
-                                    >
-                                      No
-                                    </button>
-                                  </div>
-                                </div>
-                              ) : (
-                                <button className="dangerAction" onClick={() => setDeleteConfirmPostId(post._id)}>
-                                  Delete Post
+                      <div className="postMenu">
+                        <button
+                          className="iconButton"
+                          onClick={() => setOpenMenu(openMenu === post._id ? null : post._id)}
+                          aria-label="Post options"
+                          aria-expanded={openMenu === post._id}
+                        >
+                          <Icon name="more" />
+                        </button>
+                        {openMenu === post._id && (
+                          <div className="postDropdown" style={{ display: "flex", flexDirection: "column", minWidth: "150px" }}>
+                            {isOwner ? (
+                              <>
+                                <button onClick={() => { setEditing(post._id); setEditContent(post.content); setOpenMenu(null); }}>
+                                  Edit Post
                                 </button>
-                              )}
-                            </div>
-                          )}
-                        </div>
-                      )}
+
+                                {deleteConfirmPostId === post._id ? (
+                                  <div className="inlineDeleteConfirm" style={{ display: "flex", flexDirection: "column", gap: "6px", background: "#fef2f2", padding: "8px", borderRadius: "6px", border: "1px solid #fee2e2", margin: "4px" }}>
+                                    <span style={{ fontSize: "11px", color: "#991b1b", fontWeight: "600", textAlign: "center" }}>Delete post?</span>
+                                    <div style={{ display: "flex", gap: "6px" }}>
+                                      <button
+                                        type="button"
+                                        className="dangerAction smallBtn"
+                                        style={{ padding: "4px 8px", background: "#dc2626", color: "white", border: "none", borderRadius: "4px", fontSize: "11px", cursor: "pointer", flex: 1 }}
+                                        onClick={() => deletePost(post._id)}
+                                      >
+                                        Yes
+                                      </button>
+                                      <button
+                                        type="button"
+                                        className="secondary smallBtn"
+                                        style={{ padding: "4px 8px", fontSize: "11px", flex: 1 }}
+                                        onClick={() => setDeleteConfirmPostId(null)}
+                                      >
+                                        No
+                                      </button>
+                                    </div>
+                                  </div>
+                                ) : (
+                                  <button className="dangerAction" onClick={() => setDeleteConfirmPostId(post._id)}>
+                                    Delete Post
+                                  </button>
+                                )}
+                              </>
+                            ) : (
+                              <button onClick={() => { setReportingPostId(post._id); setOpenMenu(null); }} style={{ color: "#dc2626" }}>
+                                <Icon name="flag" size={14} style={{ marginRight: "6px", verticalAlign: "middle" }} /> Report Post
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
                     </div>
                     {isEditing ? (
                       <form className="editPostForm" onSubmit={e => saveEdit(e, post._id)}>
@@ -438,15 +446,15 @@ export default function Feed() {
                     ))}
                     <form className="commentForm" onSubmit={e => addComment(e, post._id)}>
                       <Avatar name={profile?.name} src={profile?.avatar} size="sm" />
-                      <input 
-                        placeholder="Add a thoughtful comment…" 
-                        value={comments[post._id] || ""} 
-                        onChange={e => setComments({ ...comments, [post._id]: e.target.value })} 
+                      <input
+                        placeholder="Add a thoughtful comment…"
+                        value={comments[post._id] || ""}
+                        onChange={e => setComments({ ...comments, [post._id]: e.target.value })}
                       />
                       <button aria-label="Send comment"><Icon name="send" size={17} /></button>
                     </form>
                   </article>
-                ); 
+                );
               })}
               {!posts.length && (
                 <div className="card empty">
@@ -490,7 +498,7 @@ export default function Feed() {
             )}
             <a href="/network" className="textLink">See all suggestions</a>
           </section>
-          
+
           <section className="card sideCard">
             <div className="sideHeading">
               <div>
@@ -526,7 +534,7 @@ export default function Feed() {
             </div>
             <Link to="/jobs" className="textLink" style={{ display: "inline-block", marginTop: "10px" }}>Explore Jobs</Link>
           </section>
-          
+
           <section className="card sideCard">
             <div className="sideHeading">
               <div>
@@ -557,6 +565,14 @@ export default function Feed() {
           </section>
         </aside>
       </div>
+      {reportingPostId && (
+        <ReportModal
+          targetType="post"
+          targetId={reportingPostId}
+          onClose={() => setReportingPostId(null)}
+          onSuccess={(msg) => setNotice({ message: msg, kind: "success" })}
+        />
+      )}
       <Toast message={notice?.message} kind={notice?.kind} onClose={() => setNotice(null)} />
     </>
   );

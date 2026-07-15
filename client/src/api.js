@@ -25,6 +25,34 @@ export async function api(path, options = {}) {
     throw new Error("Unauthorized");
   }
 
+  if (response.status === 403) {
+    const contentType = response.headers.get("content-type") || "";
+    if (contentType.includes("application/json")) {
+      const clone = response.clone();
+      let body = null;
+      try {
+        body = await clone.json();
+      } catch (err) {
+        // Ignore json parse failures
+      }
+
+      if (body && body.code === "ACCOUNT_SUSPENDED") {
+        localStorage.removeItem("token");
+        localStorage.removeItem("user");
+        try {
+          disconnectSocket();
+        } catch (err) {
+          console.error("Error disconnecting socket on suspension:", err);
+        }
+        sessionStorage.setItem("suspensionMessage", body.message || "Your account has been suspended by an administrator.");
+        if (window.location.pathname !== "/login") {
+          window.location.href = "/login";
+        }
+        throw new Error(body.message || "Account suspended");
+      }
+    }
+  }
+
   const type = response.headers.get("content-type") || "";
   const data = type.includes("application/json")
     ? await response.json()

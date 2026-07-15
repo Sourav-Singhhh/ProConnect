@@ -3,6 +3,7 @@ import { useParams, useNavigate, Link, useLocation } from "react-router-dom";
 import { api } from "../api";
 import Icon from "../components/Icon";
 import Toast from "../components/Toast";
+import ReportModal from "../components/ReportModal";
 import Avatar from "../components/Avatar";
 
 export default function ProjectDetails() {
@@ -26,6 +27,7 @@ export default function ProjectDetails() {
   // Inline delete confirmation state
   const [deleteConfirm, setDeleteConfirm] = useState(false);
   const [deleteCommentId, setDeleteCommentId] = useState(null);
+  const [reporting, setReporting] = useState(false);
 
   const fetchProject = async () => {
     try {
@@ -161,10 +163,10 @@ export default function ProjectDetails() {
   return (
     <>
       <div className="projectDetailsPage" style={{ maxWidth: "800px", margin: "0 auto", padding: "20px" }}>
-        
+
         {/* Project Card Main Container */}
         <article className="card projectDetailsCard" style={{ display: "flex", flexDirection: "column", gap: "20px", position: "relative" }}>
-          
+
           {/* Owner Info & Header */}
           <div className="projectDetailsHeader" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
             <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
@@ -176,22 +178,22 @@ export default function ProjectDetails() {
                 <span className="muted small">{project.owner?.headline || "ProConnect member"}</span>
               </div>
             </div>
-            
-            {/* Edit / Delete Controls for owner */}
-            {isOwner && (
+
+            {/* Edit / Delete Controls for owner, or Report for non-owner */}
+            {isOwner ? (
               <div style={{ display: "flex", gap: "10px", alignItems: "center" }}>
                 {deleteConfirm ? (
                   <div className="inlineDeleteConfirm" style={{ display: "flex", alignItems: "center", gap: "8px", background: "#fef2f2", padding: "6px 12px", borderRadius: "6px", border: "1px solid #fee2e2" }}>
                     <span style={{ fontSize: "12px", color: "#991b1b", fontWeight: "500" }}>Delete project?</span>
-                    <button 
-                      className="dangerAction smallBtn" 
+                    <button
+                      className="dangerAction smallBtn"
                       style={{ padding: "4px 8px", background: "#dc2626", color: "white", border: "none", borderRadius: "4px", fontSize: "11px", cursor: "pointer" }}
                       onClick={handleDeleteProject}
                     >
                       Yes
                     </button>
-                    <button 
-                      className="secondary smallBtn" 
+                    <button
+                      className="secondary smallBtn"
                       style={{ padding: "4px 8px", fontSize: "11px" }}
                       onClick={() => setDeleteConfirm(false)}
                     >
@@ -205,6 +207,14 @@ export default function ProjectDetails() {
                   </>
                 )}
               </div>
+            ) : (
+              <button
+                className="button secondary compact"
+                onClick={() => setReporting(true)}
+                style={{ color: "#dc2626", border: "1px solid #fee2e2", padding: "6px 12px", fontSize: "13px", height: "34px", display: "inline-flex", alignItems: "center" }}
+              >
+                <Icon name="flag" size={14} style={{ marginRight: "4px" }} /> Report
+              </button>
             )}
           </div>
 
@@ -218,7 +228,7 @@ export default function ProjectDetails() {
           {/* Content Block */}
           <div className="projectDetailsContent">
             <h1 style={{ margin: "0 0 12px 0", fontSize: "24px" }}>{project.title}</h1>
-            
+
             {/* Tag List */}
             <div className="skills" style={{ display: "flex", flexWrap: "wrap", gap: "8px", marginBottom: "16px" }}>
               {project.technologies?.map(t => (
@@ -234,9 +244,9 @@ export default function ProjectDetails() {
           {/* Action Row & Links */}
           <div className="projectDetailsActionsRow" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: "1px solid #edf0f5", borderBottom: "1px solid #edf0f5", padding: "12px 0", margin: "10px 0" }}>
             <div style={{ display: "flex", gap: "16px" }}>
-              <button 
+              <button
                 type="button"
-                className={`likeBtn ${userHasLiked ? "liked" : ""}`} 
+                className={`likeBtn ${userHasLiked ? "liked" : ""}`}
                 onClick={handleLike}
                 style={{ background: "none", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: "6px", fontSize: "14px", color: userHasLiked ? "#dc2626" : "#4b5563", fontWeight: "600" }}
               >
@@ -247,7 +257,7 @@ export default function ProjectDetails() {
                 <Icon name="comment" size={20} />
                 <span>Comments ({project.comments?.length || 0})</span>
               </span>
-              <button 
+              <button
                 type="button"
                 onClick={handleToggleSave}
                 style={{ background: "none", border: "none", cursor: "pointer", display: "flex", alignItems: "center", gap: "6px", fontSize: "14px", color: isSaved ? "#2454d8" : "#4b5563", fontWeight: "600" }}
@@ -291,20 +301,20 @@ export default function ProjectDetails() {
                       <div style={{ flex: 1 }}>
                         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
                           <strong>{c.user?.name || "User"}</strong>
-                          
+
                           {/* Delete Comment button */}
                           {canDeleteComment && (
                             <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                               {deleteCommentId === c._id ? (
                                 <div style={{ display: "flex", alignItems: "center", gap: "4px" }}>
-                                  <button 
-                                    className="dangerAction" 
+                                  <button
+                                    className="dangerAction"
                                     style={{ border: "none", background: "none", fontSize: "11px", cursor: "pointer", color: "#dc2626", fontWeight: "600" }}
                                     onClick={() => handleDeleteComment(c._id)}
                                   >
                                     Confirm
                                   </button>
-                                  <button 
+                                  <button
                                     style={{ border: "none", background: "none", fontSize: "11px", cursor: "pointer", color: "#6b7280" }}
                                     onClick={() => setDeleteCommentId(null)}
                                   >
@@ -312,7 +322,7 @@ export default function ProjectDetails() {
                                   </button>
                                 </div>
                               ) : (
-                                <button 
+                                <button
                                   style={{ border: "none", background: "none", cursor: "pointer", color: "#9ca3af" }}
                                   onClick={() => setDeleteCommentId(c._id)}
                                   title="Delete Comment"
@@ -334,12 +344,12 @@ export default function ProjectDetails() {
 
             {/* Comment Composer */}
             <form className="commentForm" onSubmit={handleAddComment} style={{ display: "flex", gap: "12px", marginTop: "10px", alignItems: "center" }}>
-              <input 
+              <input
                 type="text"
-                placeholder="Add a comment to this showcase..." 
-                value={commentText} 
-                onChange={e => setCommentText(e.target.value)} 
-                required 
+                placeholder="Add a comment to this showcase..."
+                value={commentText}
+                onChange={e => setCommentText(e.target.value)}
+                required
                 style={{ flex: 1, padding: "10px 14px", borderRadius: "6px", border: "1px solid #d1d5db" }}
               />
               <button className="primary" disabled={submittingComment || !commentText.trim()} style={{ padding: "10px 16px" }}>
@@ -350,6 +360,14 @@ export default function ProjectDetails() {
 
         </article>
       </div>
+      {reporting && (
+        <ReportModal
+          targetType="project"
+          targetId={projectId}
+          onClose={() => setReporting(false)}
+          onSuccess={(msg) => setNotice({ message: msg, kind: "success" })}
+        />
+      )}
       <Toast message={notice?.message} kind={notice?.kind} onClose={() => setNotice(null)} />
     </>
   );

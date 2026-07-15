@@ -126,8 +126,11 @@ router.delete("/:postId", verifyToken, async (req, res) => {
             return res.status(403).send("You can only delete your own posts");
         }
 
-        await post.deleteOne();
-        await SavedItem.deleteMany({ post: post._id });
+        await Post.deleteOne({ _id: post._id });
+        await Promise.all([
+            SavedItem.deleteMany({ post: post._id }),
+            Notification.deleteMany({ relatedPost: post._id })
+        ]);
         res.json({ message: "Post deleted successfully" });
     } catch (error) {
         console.error(error);

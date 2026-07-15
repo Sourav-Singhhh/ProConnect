@@ -16,7 +16,8 @@ const paths = {
   briefcase: "M16 8V6a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v2M2 8h20v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V8z M2 12h20",
   folder: "M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z",
   code: "m18 16 4-4-4-4M6 8l-4 4 4 4M14.5 4l-5 16",
-  bookmark: "M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"
+  bookmark: "M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z",
+  shield: "M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"
 };
 
 export default function Icon({ name, size = 20, stroke = 1.9, fill = "none", className = "" }) {

@@ -6,6 +6,7 @@ import Icon from "../components/Icon";
 import { ProfileSkeleton } from "../components/Skeleton";
 import ProfileSections from "../components/ProfileSections";
 import Toast from "../components/Toast";
+import ReportModal from "../components/ReportModal";
 
 export default function PublicProfile() {
   const { userId } = useParams();
@@ -19,7 +20,8 @@ export default function PublicProfile() {
   const [projectsLoading, setProjectsLoading] = useState(true);
   const [projectsError, setProjectsError] = useState("");
   const [notice, setNotice] = useState(null);
-  
+  const [reporting, setReporting] = useState(false);
+
   const loggedUser = JSON.parse(localStorage.getItem("user") || "{}");
   const myId = loggedUser.id || loggedUser._id;
 
@@ -52,7 +54,7 @@ export default function PublicProfile() {
   const isConnected = user.connections?.some(
     id => String(id) === String(myId) || String(id?._id) === String(myId)
   );
-  
+
   const isSelf = String(myId) === String(userId);
 
   async function startMessaging() {
@@ -70,27 +72,38 @@ export default function PublicProfile() {
   return (
     <div className="publicProfile">
       <section className="card profileHero">
-        <div 
-          className="profileCover" 
+        <div
+          className="profileCover"
           style={user.coverImage ? { backgroundImage: `url(${user.coverImage})`, backgroundSize: "cover", backgroundPosition: "center" } : undefined}
         />
         <Avatar name={user.name} src={user.avatar} size="xl" className="profileAvatar"/>
         <div className="profileHeroContent">
           <h1>{user.name}</h1>
           <p className="profileHeadline">{user.headline || "ProConnect member"}</p>
-          {!isSelf && isConnected && (
-            <button 
-              className="primary" 
-              style={{ marginTop: "14px", display: "inline-flex" }} 
-              onClick={startMessaging}
-            >
-              <Icon name="message" size={17} /> Message
-            </button>
-          )}
+          <div style={{ display: "flex", gap: "10px", marginTop: "14px", flexWrap: "wrap" }}>
+            {!isSelf && isConnected && (
+              <button
+                className="primary"
+                style={{ display: "inline-flex", alignItems: "center" }}
+                onClick={startMessaging}
+              >
+                <Icon name="message" size={17} style={{ marginRight: "6px" }} /> Message
+              </button>
+            )}
+            {!isSelf && (
+              <button
+                className="button secondary compact"
+                onClick={() => setReporting(true)}
+                style={{ display: "inline-flex", alignItems: "center", color: "#dc2626", border: "1px solid #fee2e2", padding: "8px 14px", fontSize: "13px" }}
+              >
+                <Icon name="flag" size={15} style={{ marginRight: "6px" }} /> Report Profile
+              </button>
+            )}
+          </div>
         </div>
       </section>
       <ProfileSections user={user} />
-      
+
       {/* Projects Section */}
       <section className="card publicSection" style={{ marginTop: "16px" }}>
         <span className="eyebrow">PORTFOLIO</span>
@@ -127,6 +140,14 @@ export default function PublicProfile() {
           </div>
         )}
       </section>
+      {reporting && (
+        <ReportModal
+          targetType="user"
+          targetId={userId}
+          onClose={() => setReporting(false)}
+          onSuccess={(msg) => setNotice({ message: msg, kind: "success" })}
+        />
+      )}
       <Toast message={notice?.message} kind={notice?.kind} onClose={() => setNotice(null)} />
     </div>
   );

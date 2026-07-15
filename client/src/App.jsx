@@ -14,6 +14,7 @@ import ProjectDetails from "./pages/ProjectDetails";
 import SearchResults from "./pages/SearchResults";
 import SavedItems from "./pages/SavedItems";
 import Analytics from "./pages/Analytics";
+import AdminDashboard from "./pages/AdminDashboard";
 import { connectSocket } from "./socket";
 
 function Protected({ children }) {
@@ -42,6 +43,7 @@ export default function App() {
       <Route path="/profile" element={<Shell><Profile /></Shell>} />
       <Route path="/profile/:userId" element={<Shell><PublicProfile /></Shell>} />
       <Route path="/analytics" element={<Shell><Analytics /></Shell>} />
+      <Route path="/admin" element={<Shell><AdminDashboard /></Shell>} />
       <Route path="/network" element={<Shell><Network /></Shell>} />
       <Route path="/messages" element={<Shell><Messages /></Shell>} />
       <Route path="/jobs" element={<Shell><Jobs /></Shell>} />

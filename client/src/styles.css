@@ -848,14 +848,14 @@
   .mobileSearchToggle {
     display: block;
   }
-  
+
   .navbarSearchContainer {
     position: static;
     margin: 0;
     flex: initial;
     max-width: none;
   }
-  
+
   .searchBarWrapper {
     display: none;
     position: absolute;
@@ -868,11 +868,11 @@
     box-shadow: 0 4px 6px -1px rgba(0, 0, 0, 0.05);
     z-index: 998;
   }
-  
+
   .navbarSearchContainer.mobileOpen .searchBarWrapper {
     display: flex;
   }
-  
+
   .searchPreviewDropdown {
     top: 114px;
     left: 0;
@@ -944,6 +944,39 @@
 .profileStatLink:hover {
   background: #fcfdff !important;
   border-bottom-right-radius: 16px;
+}
+
+/* Phase 12 - Platform Governance Moderation */
+.tag-pending {
+  background: #fee2e2 !important;
+  color: #991b1b !important;
+  border: 1px solid #fecaca;
+}
+.tag-reviewed {
+  background: #e0f2fe !important;
+  color: #0369a1 !important;
+  border: 1px solid #bae6fd;
+}
+.tag-actioned {
+  background: #dcfce7 !important;
+  color: #15803d !important;
+  border: 1px solid #bbf7d0;
+}
+.tag-dismissed {
+  background: #f1f5f9 !important;
+  color: #475569 !important;
+  border: 1px solid #e2e8f0;
+}
+
+@keyframes slideUp {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 

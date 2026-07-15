@@ -16,7 +16,7 @@ const relativeTime = (date) => {
 export default function Navbar() {
   const navigate = useNavigate();
   const user = JSON.parse(localStorage.getItem("user") || "{}");
-  
+
   const [notifications, setNotifications] = useState([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [unreadMessagesCount, setUnreadMessagesCount] = useState(0);
@@ -105,12 +105,12 @@ export default function Navbar() {
   useEffect(() => {
     fetchUnreadCount();
     fetchUnreadMessagesCount();
-    
+
     const interval = setInterval(() => {
       fetchUnreadCount();
       fetchUnreadMessagesCount();
     }, 15000);
-    
+
     return () => clearInterval(interval);
   }, []);
 
@@ -121,9 +121,9 @@ export default function Navbar() {
       const handleNewMessage = () => {
         fetchUnreadMessagesCount();
       };
-      
+
       socket.on("new_message", handleNewMessage);
-      
+
       return () => {
         socket.off("new_message", handleNewMessage);
       };
@@ -219,14 +219,14 @@ export default function Navbar() {
     <nav className="navbar">
       <div className="navInner">
         <NavLink className="brand" to="/"><span className="brandMark">P</span><span>ProConnect</span></NavLink>
-        
+
         {/* Global Search Bar */}
         <div className={`navbarSearchContainer ${mobileSearchOpen ? "mobileOpen" : ""}`} ref={previewRef}>
           <div className="searchBarWrapper">
             <Icon name="search" size={17} className="searchIconPrefix" />
-            <input 
-              type="text" 
-              placeholder="Search people, posts, projects, jobs..." 
+            <input
+              type="text"
+              placeholder="Search people, posts, projects, jobs..."
               value={searchText}
               onChange={e => { setSearchText(e.target.value); setShowPreview(true); }}
               onFocus={() => setShowPreview(true)}
@@ -236,10 +236,10 @@ export default function Navbar() {
               <button type="button" className="clearSearchBtn" onClick={() => setSearchText("")} aria-label="Clear Search">✕</button>
             )}
           </div>
-          
-          <button 
+
+          <button
             type="button"
-            className="mobileSearchToggle" 
+            className="mobileSearchToggle"
             onClick={() => setMobileSearchOpen(!mobileSearchOpen)}
             title="Toggle search"
             aria-label="Toggle search"
@@ -313,7 +313,7 @@ export default function Navbar() {
                     </div>
                   )}
 
-                  <div 
+                  <div
                     className="seeAllResultsLink"
                     onClick={() => {
                       setShowPreview(false);
@@ -331,29 +331,32 @@ export default function Navbar() {
 
         <div className="navlinks">
           <NavLink to="/"><Icon name="home" size={18} /><span>Home</span></NavLink>
+          {user.role === "admin" && (
+            <NavLink to="/admin"><Icon name="shield" size={18} /><span>Admin</span></NavLink>
+          )}
           <NavLink to="/network"><Icon name="network" size={18} /><span>My Network</span></NavLink>
           <NavLink to="/projects"><Icon name="folder" size={18} /><span>Projects</span></NavLink>
           <NavLink to="/jobs"><Icon name="briefcase" size={18} /><span>Jobs</span></NavLink>
           <NavLink to="/saved"><Icon name="bookmark" size={18} /><span>Saved</span></NavLink>
           <NavLink to="/profile"><Icon name="user" size={18} /><span>Profile</span></NavLink>
-          
+
           <NavLink to="/messages" className="navIconContainer">
             <Icon name="message" size={18} />
             <span>Messages</span>
             {unreadMessagesCount > 0 && <span className="notificationBadge" style={{ right: "-2px" }}>{unreadMessagesCount}</span>}
           </NavLink>
-          
+
           <div className="navIconContainer" ref={dropdownRef}>
-            <button 
-              className="navIcon" 
-              onClick={() => setIsOpen(!isOpen)} 
-              title="Notifications" 
+            <button
+              className="navIcon"
+              onClick={() => setIsOpen(!isOpen)}
+              title="Notifications"
               aria-label="Notifications"
             >
               <Icon name="bell" size={19} />
               {unreadCount > 0 && <span className="notificationBadge">{unreadCount}</span>}
             </button>
-            
+
             {isOpen && (
               <div className="notificationsDropdown">
                 <div className="notificationsHeader">
@@ -364,7 +367,7 @@ export default function Navbar() {
                     </button>
                   )}
                 </div>
-                
+
                 <div className="notificationsList">
                   {loading ? (
                     <div className="notificationsEmpty"><p>Loading notifications...</p></div>
@@ -375,8 +378,8 @@ export default function Navbar() {
                     </div>
                   ) : (
                     notifications.map(n => (
-                      <div 
-                        key={n._id} 
+                      <div
+                        key={n._id}
                         className={`notificationItem ${n.isRead ? "" : "unread"}`}
                         onClick={() => handleNotificationClick(n)}
                       >
@@ -395,7 +398,7 @@ export default function Navbar() {
               </div>
             )}
           </div>
-          
+
           <button className="userChip" onClick={() => navigate("/profile")} title="Open profile"><Avatar name={user.name} size="sm" /></button>
           <button className="logoutButton" onClick={logout}><Icon name="logout" size={16} /> <span>Logout</span></button>
         </div>

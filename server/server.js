@@ -17,6 +17,10 @@ const savedRoutes = require("./routes/savedRoutes");
 
 const analyticsRoutes = require("./routes/analyticsRoutes");
 
+const User = require("./models/User");
+const reportRoutes = require("./routes/reportRoutes");
+const adminRoutes = require("./routes/adminRoutes");
+
 const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
@@ -26,14 +30,24 @@ const io = new Server(server, {
     }
 });
 
-// Authenticate socket connections using the shared JWT secret
-io.use((socket, next) => {
+// Authenticate socket connections using the shared JWT secret and check accountStatus
+io.use(async (socket, next) => {
     const token = socket.handshake.auth?.token;
     if (!token) {
         return next(new Error("Authentication error: Token missing"));
     }
     try {
         const decoded = jwt.verify(token, JWT_SECRET);
+
+        // Block connections from suspended users
+        const user = await User.findById(decoded.userId).select("accountStatus");
+        if (!user) {
+            return next(new Error("Authentication error: User not found"));
+        }
+        if (user.accountStatus === "suspended") {
+            return next(new Error("Authentication error: Account suspended"));
+        }
+
         socket.userId = decoded.userId;
         next();
     } catch (err) {
@@ -45,7 +59,7 @@ io.use((socket, next) => {
 io.on("connection", (socket) => {
     const userId = socket.userId;
     socket.join(userId.toString());
-    
+
     socket.on("disconnect", () => {
         // Handle disconnect if needed
     });
@@ -74,6 +88,8 @@ app.use("/api/projects", projectRoutes);
 app.use("/api/search", searchRoutes);
 app.use("/api/saved", savedRoutes);
 app.use("/api/analytics", analyticsRoutes);
+app.use("/api/reports", reportRoutes);
+app.use("/api/admin", adminRoutes);
 
 app.get("/", (req, res) => {
     res.send("ProConnect Server is Working");
