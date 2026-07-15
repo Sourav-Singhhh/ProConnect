@@ -4,6 +4,7 @@ import { api } from "../api";
 import Avatar from "../components/Avatar";
 import Icon from "../components/Icon";
 import ProfileSections from "../components/ProfileSections";
+import SkillsExpertise from "../components/SkillsExpertise";
 import { ProfileSkeleton } from "../components/Skeleton";
 import Toast from "../components/Toast";
 
@@ -133,6 +134,7 @@ export default function Profile() {
         </section>
 
         <ProfileSections user={preview} />
+        <SkillsExpertise userId={profile._id} isOwnProfile={true} isConnected={false} />
 
         {/* Projects Section */}
         <section className="card publicSection">

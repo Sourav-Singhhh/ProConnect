@@ -20,6 +20,7 @@ const analyticsRoutes = require("./routes/analyticsRoutes");
 const User = require("./models/User");
 const reportRoutes = require("./routes/reportRoutes");
 const adminRoutes = require("./routes/adminRoutes");
+const skillRoutes = require("./routes/skillRoutes");
 
 const app = express();
 const server = http.createServer(app);
@@ -90,6 +91,7 @@ app.use("/api/saved", savedRoutes);
 app.use("/api/analytics", analyticsRoutes);
 app.use("/api/reports", reportRoutes);
 app.use("/api/admin", adminRoutes);
+app.use("/api/skills", skillRoutes);
 
 app.get("/", (req, res) => {
     res.send("ProConnect Server is Working");

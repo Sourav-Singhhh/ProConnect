@@ -187,7 +187,57 @@ router.get("/overview", verifyToken, async (req, res) => {
 
         const topProjects = scoredProjects.slice(0, 5);
 
-        // 4. Construct final summary contract
+        // 4. Calculate skill credibility aggregates
+        const UserSkill = require("../models/UserSkill");
+        const SkillEndorsement = require("../models/SkillEndorsement");
+
+        const userSkills = await UserSkill.find({ user: req.userId }).populate("skill");
+        const userSkillIds = userSkills.map(us => us._id);
+
+        const aggregates = await SkillEndorsement.aggregate([
+            { $match: { userSkill: { $in: userSkillIds } } },
+            { $group: { _id: "$userSkill", count: { $sum: 1 } } }
+        ]);
+
+        const countMap = {};
+        aggregates.forEach(agg => {
+            countMap[agg._id.toString()] = agg.count;
+        });
+
+        let totalEndorsements = 0;
+        let endorsedSkillsCount = 0;
+        let bestUserSkill = null;
+        let maxEndorsements = -1;
+
+        userSkills.forEach(us => {
+            const count = countMap[us._id.toString()] || 0;
+            totalEndorsements += count;
+            if (count > 0) {
+                endorsedSkillsCount++;
+            }
+
+            if (count > 0) {
+                if (count > maxEndorsements) {
+                    maxEndorsements = count;
+                    bestUserSkill = us;
+                } else if (count === maxEndorsements && maxEndorsements > 0) {
+                    if (us.position < bestUserSkill.position) {
+                        bestUserSkill = us;
+                    } else if (us.position === bestUserSkill.position) {
+                        if (String(us._id).localeCompare(String(bestUserSkill._id)) < 0) {
+                            bestUserSkill = us;
+                        }
+                    }
+                }
+            }
+        });
+
+        const topEndorsedSkill = bestUserSkill ? {
+            name: bestUserSkill.skill.name,
+            endorsements: maxEndorsements
+        } : null;
+
+        // 5. Construct final summary contract
         res.json({
             summary: {
                 profileViews: currentMap.profile_view,
@@ -205,6 +255,11 @@ router.get("/overview", verifyToken, async (req, res) => {
                 postComments,
                 projectLikes,
                 projectComments
+            },
+            skillCredibility: {
+                totalEndorsements,
+                endorsedSkillsCount,
+                topEndorsedSkill
             }
         });
     } catch (error) {

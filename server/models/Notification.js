@@ -14,7 +14,7 @@ const notificationSchema = new mongoose.Schema(
         },
         type: {
             type: String,
-            enum: ["connection_request", "connection_accepted", "like", "comment", "job_application", "application_status", "project_like", "project_comment"],
+            enum: ["connection_request", "connection_accepted", "like", "comment", "job_application", "application_status", "project_like", "project_comment", "endorsement"],
             required: true
         },
         relatedPost: {
@@ -29,8 +29,15 @@ const notificationSchema = new mongoose.Schema(
             type: mongoose.Schema.Types.ObjectId,
             ref: "Project"
         },
+        relatedEndorsement: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "SkillEndorsement"
+        },
         metadata: {
             applicationStatus: {
+                type: String
+            },
+            skillName: {
                 type: String
             }
         },

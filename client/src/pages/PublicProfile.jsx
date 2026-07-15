@@ -5,6 +5,7 @@ import Avatar from "../components/Avatar";
 import Icon from "../components/Icon";
 import { ProfileSkeleton } from "../components/Skeleton";
 import ProfileSections from "../components/ProfileSections";
+import SkillsExpertise from "../components/SkillsExpertise";
 import Toast from "../components/Toast";
 import ReportModal from "../components/ReportModal";
 
@@ -103,6 +104,7 @@ export default function PublicProfile() {
         </div>
       </section>
       <ProfileSections user={user} />
+      <SkillsExpertise userId={userId} isOwnProfile={isSelf} isConnected={isConnected} />
 
       {/* Projects Section */}
       <section className="card publicSection" style={{ marginTop: "16px" }}>

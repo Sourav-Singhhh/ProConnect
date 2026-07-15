@@ -38,6 +38,14 @@ const userSchema = new mongoose.Schema(
         },
         suspensionReason: {
             type: String
+        },
+        skillsStructured: {
+            type: Boolean,
+            default: false
+        },
+        skillsMutationLock: {
+            token: { type: String, default: null },
+            expiresAt: { type: Date, default: null }
         }
     },
     { timestamps: true }
