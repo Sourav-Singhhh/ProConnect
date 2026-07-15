@@ -4,12 +4,11 @@ import { api } from "../api";
 import Avatar from "../components/Avatar";
 import Icon from "../components/Icon";
 import ProfileSections from "../components/ProfileSections";
+import ExperienceSection from "../components/ExperienceSection";
+import EducationSection from "../components/EducationSection";
 import SkillsExpertise from "../components/SkillsExpertise";
 import { ProfileSkeleton } from "../components/Skeleton";
 import Toast from "../components/Toast";
-
-const edu = () => ({ school: "", degree: "", field: "" });
-const exp = () => ({ company: "", title: "", startDate: "", endDate: "", description: "" });
 
 export default function Profile() {
   const [profile, setProfile] = useState(null);
@@ -27,8 +26,6 @@ export default function Profile() {
         setForm({
           ...d,
           skills: (d.skills || []).join(", "),
-          education: d.education || [],
-          experience: d.experience || [],
           socialLinks: d.socialLinks || { linkedin: "", github: "", portfolio: "" }
         });
       })
@@ -54,10 +51,8 @@ export default function Profile() {
       form.bio,
       form.avatar,
       form.skills,
-      form.education.length,
-      form.experience.length,
       Object.values(form.socialLinks).some(Boolean)
-    ].filter(Boolean).length / 7 * 100
+    ].filter(Boolean).length / 5 * 100
   );
 
   const preview = {
@@ -123,8 +118,8 @@ export default function Profile() {
               <span>Profile complete</span>
             </div>
             <div>
-              <strong>{form.experience.length}</strong>
-              <span>Experience</span>
+              <strong>{projects.length}</strong>
+              <span>Projects</span>
             </div>
             <Link to="/analytics" className="profileStatLink" style={{ display: "grid", gap: "3px", padding: "17px", textDecoration: "none", color: "inherit", borderLeft: "1px solid #e9edf3" }}>
               <strong><Icon name="sparkles" size={18} style={{ color: "#2454d8" }} /></strong>
@@ -134,6 +129,8 @@ export default function Profile() {
         </section>
 
         <ProfileSections user={preview} />
+        <ExperienceSection userId={profile._id} isOwnProfile={true} />
+        <EducationSection userId={profile._id} isOwnProfile={true} />
         <SkillsExpertise userId={profile._id} isOwnProfile={true} isConnected={false} />
 
         {/* Projects Section */}
@@ -207,42 +204,6 @@ export default function Profile() {
             Skills
             <input value={form.skills} onChange={e => setForm({ ...form, skills: e.target.value })} />
           </label>
-          <section className="formSection">
-            <div className="formSectionHead">
-              <h3>Education</h3>
-              <button type="button" className="secondary" onClick={() => setForm(v => ({ ...v, education: [...v.education, edu()] }))}>
-                Add
-              </button>
-            </div>
-            {form.education.map((x, i) => (
-              <div className="entryGrid" key={i}>
-                <input placeholder="School" value={x.school} onChange={e => list("education", i, "school", e.target.value)} />
-                <input placeholder="Degree" value={x.degree} onChange={e => list("education", i, "degree", e.target.value)} />
-                <input placeholder="Field" value={x.field} onChange={e => list("education", i, "field", e.target.value)} />
-                <button type="button" className="removeButton" onClick={() => setForm(v => ({ ...v, education: v.education.filter((_, n) => n !== i) }))}>
-                  Remove
-                </button>
-              </div>
-            ))}
-          </section>
-          <section className="formSection">
-            <div className="formSectionHead">
-              <h3>Experience</h3>
-              <button type="button" className="secondary" onClick={() => setForm(v => ({ ...v, experience: [...v.experience, exp()] }))}>
-                Add
-              </button>
-            </div>
-            {form.experience.map((x, i) => (
-              <div className="entryGrid" key={i}>
-                <input placeholder="Company" value={x.company} onChange={e => list("experience", i, "company", e.target.value)} />
-                <input placeholder="Role" value={x.title} onChange={e => list("experience", i, "title", e.target.value)} />
-                <input placeholder="Start date" value={x.startDate} onChange={e => list("experience", i, "startDate", e.target.value)} />
-                <button type="button" className="removeButton" onClick={() => setForm(v => ({ ...v, experience: v.experience.filter((_, n) => n !== i) }))}>
-                  Remove
-                </button>
-              </div>
-            ))}
-          </section>
           <section className="formSection">
             <h3>Social links</h3>
             <div className="socialGrid">

@@ -979,6 +979,86 @@
   }
 }
 
+/* Phase 14 Timeline and Modal Styling */
+.professionalForm label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #334155;
+}
 
+.professionalForm input:not([type="checkbox"]),
+.professionalForm select,
+.professionalForm textarea {
+  width: 100%;
+  padding: 10px 12px;
+  font-size: 14px;
+  color: #1e293b;
+  background: #ffffff;
+  border: 1px solid #dce3ed;
+  border-radius: 8px;
+  outline: none;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  box-sizing: border-box;
+}
 
+.professionalForm input[type="checkbox"] {
+  width: auto;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  cursor: pointer;
+}
 
+.professionalForm input:not([type="checkbox"]):focus,
+.professionalForm select:focus,
+.professionalForm textarea:focus {
+  border-color: #2454d8;
+  box-shadow: 0 0 0 3px rgba(36, 84, 216, 0.1);
+}
+
+.professionalForm textarea {
+  resize: vertical;
+}
+
+.professionalCard {
+  position: relative;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.professionalCard:hover {
+  transform: translateY(-1px);
+}
+
+.iconButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid #e2e8f0;
+  background: #ffffff;
+  color: #64748b;
+  cursor: pointer;
+  font-size: 14px;
+  transition: all 0.2s ease;
+}
+
+.iconButton:hover {
+  color: #2454d8;
+  border-color: #cbd5e1;
+  background: #f8fafc;
+}
+
+.iconButton.delete:hover {
+  color: #dc2626;
+  border-color: #fca5a5;
+  background: #fef2f2;
+}
+
+.smallBtn {
+  padding: 4px 8px !important;
+  font-size: 11px !important;
+  border-radius: 4px !important;
+  min-height: auto !important;
+}

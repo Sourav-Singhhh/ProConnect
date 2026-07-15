@@ -10,8 +10,6 @@ const userSchema = new mongoose.Schema(
         skills: { type: [String], default: [] },
         avatar: { type: String, default: "" },
         coverImage: { type: String, default: "" },
-        education: [{ school: String, degree: String, field: String, startYear: String, endYear: String }],
-        experience: [{ company: String, title: String, startDate: String, endDate: String, description: String }],
         socialLinks: { linkedin: { type: String, default: "" }, github: { type: String, default: "" }, portfolio: { type: String, default: "" } },
         connections: [
             {
@@ -48,8 +46,20 @@ const userSchema = new mongoose.Schema(
             expiresAt: { type: Date, default: null }
         }
     },
-    { timestamps: true }
+    { timestamps: true, toJSON: { virtuals: true }, toObject: { virtuals: true } }
 );
+
+userSchema.virtual("experience", {
+    ref: "Experience",
+    localField: "_id",
+    foreignField: "user"
+});
+
+userSchema.virtual("education", {
+    ref: "Education",
+    localField: "_id",
+    foreignField: "user"
+});
 
 const User = mongoose.model("User", userSchema);
 module.exports = User;

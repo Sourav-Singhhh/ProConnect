@@ -24,15 +24,13 @@ router.get("/my-profile", verifyToken, async (req, res) => {
 
 router.put("/my-profile", verifyToken, async (req, res) => {
     try {
-        const { headline, bio, skills, avatar, coverImage, education, experience, socialLinks } = req.body;
+        const { headline, bio, skills, avatar, coverImage, socialLinks } = req.body;
         const updates = {};
         if (headline !== undefined) updates.headline = headline;
         if (bio !== undefined) updates.bio = bio;
         if (skills !== undefined) updates.skills = skills;
         if (avatar !== undefined) updates.avatar = avatar;
         if (coverImage !== undefined) updates.coverImage = coverImage;
-        if (education !== undefined) updates.education = education;
-        if (experience !== undefined) updates.experience = experience;
         if (socialLinks !== undefined) updates.socialLinks = socialLinks;
 
         const user = await User.findByIdAndUpdate(req.userId, updates, {

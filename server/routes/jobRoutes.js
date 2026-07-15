@@ -254,7 +254,14 @@ router.get("/:jobId/applicants", verifyToken, async (req, res) => {
         }
 
         const applications = await JobApplication.find({ job: job._id })
-            .populate("applicant", "name avatar headline skills education experience")
+            .populate({
+                path: "applicant",
+                select: "name avatar headline skills",
+                populate: [
+                    { path: "education" },
+                    { path: "experience" }
+                ]
+            })
             .sort({ createdAt: -1 });
 
         res.json(applications);
