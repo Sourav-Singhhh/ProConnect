@@ -7,6 +7,7 @@ import { ProfileSkeleton } from "../components/Skeleton";
 import ProfileSections from "../components/ProfileSections";
 import ExperienceSection from "../components/ExperienceSection";
 import EducationSection from "../components/EducationSection";
+import CertificationSection from "../components/CertificationSection";
 import SkillsExpertise from "../components/SkillsExpertise";
 import Toast from "../components/Toast";
 import ReportModal from "../components/ReportModal";
@@ -108,6 +109,7 @@ export default function PublicProfile() {
       <ProfileSections user={user} />
       <ExperienceSection userId={userId} isOwnProfile={isSelf} />
       <EducationSection userId={userId} isOwnProfile={isSelf} />
+      <CertificationSection userId={userId} isOwnProfile={isSelf} />
       <SkillsExpertise userId={userId} isOwnProfile={isSelf} isConnected={isConnected} />
 
       {/* Projects Section */}

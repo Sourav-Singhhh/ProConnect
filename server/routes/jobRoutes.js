@@ -259,7 +259,8 @@ router.get("/:jobId/applicants", verifyToken, async (req, res) => {
                 select: "name avatar headline skills",
                 populate: [
                     { path: "education" },
-                    { path: "experience" }
+                    { path: "experience" },
+                    { path: "certifications" }
                 ]
             })
             .sort({ createdAt: -1 });

@@ -6,6 +6,7 @@ import Icon from "../components/Icon";
 import ProfileSections from "../components/ProfileSections";
 import ExperienceSection from "../components/ExperienceSection";
 import EducationSection from "../components/EducationSection";
+import CertificationSection from "../components/CertificationSection";
 import SkillsExpertise from "../components/SkillsExpertise";
 import { ProfileSkeleton } from "../components/Skeleton";
 import Toast from "../components/Toast";
@@ -131,6 +132,7 @@ export default function Profile() {
         <ProfileSections user={preview} />
         <ExperienceSection userId={profile._id} isOwnProfile={true} />
         <EducationSection userId={profile._id} isOwnProfile={true} />
+        <CertificationSection userId={profile._id} isOwnProfile={true} />
         <SkillsExpertise userId={profile._id} isOwnProfile={true} isConnected={false} />
 
         {/* Projects Section */}

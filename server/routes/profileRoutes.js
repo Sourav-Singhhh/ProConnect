@@ -4,6 +4,7 @@ const verifyToken = require("../middleware/authMiddleware");
 const User = require("../models/User");
 const Experience = require("../models/Experience");
 const Education = require("../models/Education");
+const Certification = require("../models/Certification");
 
 const router = express.Router();
 
@@ -537,6 +538,349 @@ router.get("/timeline/:userId", verifyToken, async (req, res) => {
         res.json({ experience, education });
     } catch (error) {
         console.error("Fetch timeline error:", error);
+        res.status(500).json({
+            error: "SERVER_ERROR",
+            message: "Server error"
+        });
+    }
+});
+
+// -------------------------------------------------------------
+// CERTIFICATION ENDPOINTS
+// -------------------------------------------------------------
+
+// POST /api/profile/certification
+router.post("/certification", verifyToken, async (req, res) => {
+    try {
+        if (!Object.prototype.hasOwnProperty.call(req.body, "doesNotExpire") || typeof req.body.doesNotExpire !== "boolean") {
+            return res.status(400).json({
+                error: "CERTIFICATION_INVALID_EXPIRATION_FLAG",
+                message: "doesNotExpire must be a boolean."
+            });
+        }
+
+        const { name, issuingOrganization, issueMonth, doesNotExpire, expirationMonth, credentialId, credentialUrl } = req.body;
+
+        if (!name || !name.trim() || !issuingOrganization || !issuingOrganization.trim() || !issueMonth) {
+            return res.status(400).json({
+                error: "CERTIFICATION_REQUIRED_FIELD",
+                message: "Required fields are missing."
+            });
+        }
+
+        const parsedIssue = parseMonthStringToDate(issueMonth);
+        if (!parsedIssue) {
+            return res.status(400).json({
+                error: "CERTIFICATION_INVALID_ISSUE_MONTH",
+                message: "Invalid issue month format."
+            });
+        }
+
+        const currentUTC = new Date();
+        const currentYear = currentUTC.getUTCFullYear();
+        const currentMonth = currentUTC.getUTCMonth();
+        const parsedIssueYear = parsedIssue.getUTCFullYear();
+        const parsedIssueMonth = parsedIssue.getUTCMonth();
+
+        if (parsedIssueYear > currentYear || (parsedIssueYear === currentYear && parsedIssueMonth > currentMonth)) {
+            return res.status(400).json({
+                error: "CERTIFICATION_FUTURE_ISSUE_MONTH",
+                message: "Issue month cannot be in the future."
+            });
+        }
+
+        let parsedExpiration = null;
+        if (doesNotExpire) {
+            if (expirationMonth !== undefined && expirationMonth !== null && expirationMonth !== "") {
+                return res.status(400).json({
+                    error: "CERTIFICATION_CURRENT_EXPIRATION_CONFLICT",
+                    message: "Expiration month must be empty when certification does not expire."
+                });
+            }
+        } else {
+            if (expirationMonth !== undefined && expirationMonth !== null && expirationMonth !== "") {
+                parsedExpiration = parseMonthStringToDate(expirationMonth);
+                if (!parsedExpiration) {
+                    return res.status(400).json({
+                        error: "CERTIFICATION_INVALID_EXPIRATION_MONTH",
+                        message: "Invalid expiration month format."
+                    });
+                }
+                if (parsedExpiration < parsedIssue) {
+                    return res.status(400).json({
+                        error: "CERTIFICATION_EXPIRATION_BEFORE_ISSUE",
+                        message: "Expiration month cannot be before issue month."
+                    });
+                }
+            }
+        }
+
+        let normalizedUrl = "";
+        if (Object.prototype.hasOwnProperty.call(req.body, "credentialUrl") && req.body.credentialUrl !== null) {
+            if (typeof req.body.credentialUrl !== "string") {
+                return res.status(400).json({
+                    error: "CERTIFICATION_INVALID_URL",
+                    message: "Invalid credential URL."
+                });
+            }
+            const trimmedUrl = req.body.credentialUrl.trim();
+            if (trimmedUrl !== "") {
+                try {
+                    const parsedUrl = new URL(trimmedUrl);
+                    if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
+                        return res.status(400).json({
+                            error: "CERTIFICATION_INVALID_URL",
+                            message: "Invalid credential URL."
+                        });
+                    }
+                    normalizedUrl = trimmedUrl;
+                } catch (e) {
+                    return res.status(400).json({
+                        error: "CERTIFICATION_INVALID_URL",
+                        message: "Invalid credential URL."
+                    });
+                }
+            }
+        }
+
+        const certification = await Certification.create({
+            user: req.userId,
+            name: name.trim(),
+            issuingOrganization: issuingOrganization.trim(),
+            issueDate: parsedIssue,
+            expirationDate: parsedExpiration,
+            doesNotExpire,
+            credentialId: credentialId ? credentialId.trim() : "",
+            credentialUrl: normalizedUrl
+        });
+
+        res.status(201).json(certification);
+    } catch (error) {
+        console.error("Create certification error:", error);
+        res.status(500).json({
+            error: "SERVER_ERROR",
+            message: "Server error"
+        });
+    }
+});
+
+// PATCH /api/profile/certification/:certificationId
+router.patch("/certification/:certificationId", verifyToken, async (req, res) => {
+    try {
+        const { certificationId } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(certificationId)) {
+            return res.status(400).json({
+                error: "INVALID_CERTIFICATION_ID",
+                message: "Invalid certification ID format."
+            });
+        }
+
+        if (Object.prototype.hasOwnProperty.call(req.body, "doesNotExpire") && typeof req.body.doesNotExpire !== "boolean") {
+            return res.status(400).json({
+                error: "CERTIFICATION_INVALID_EXPIRATION_FLAG",
+                message: "doesNotExpire must be a boolean."
+            });
+        }
+
+        const existing = await Certification.findOne({ _id: certificationId, user: req.userId });
+        if (!existing) {
+            return res.status(404).json({
+                error: "CERTIFICATION_NOT_FOUND",
+                message: "Certification not found."
+            });
+        }
+
+        // Validate explicitly supplied request properties types
+        if (req.body.name !== undefined && (typeof req.body.name !== "string" || !req.body.name.trim())) {
+            return res.status(400).json({
+                error: "CERTIFICATION_REQUIRED_FIELD",
+                message: "Required fields are missing."
+            });
+        }
+        if (req.body.issuingOrganization !== undefined && (typeof req.body.issuingOrganization !== "string" || !req.body.issuingOrganization.trim())) {
+            return res.status(400).json({
+                error: "CERTIFICATION_REQUIRED_FIELD",
+                message: "Required fields are missing."
+            });
+        }
+
+        // Merge state
+        const merged = {
+            name: req.body.name !== undefined ? req.body.name.trim() : existing.name,
+            issuingOrganization: req.body.issuingOrganization !== undefined ? req.body.issuingOrganization.trim() : existing.issuingOrganization,
+            doesNotExpire: req.body.doesNotExpire !== undefined ? req.body.doesNotExpire : existing.doesNotExpire,
+            credentialId: req.body.credentialId !== undefined ? (typeof req.body.credentialId === "string" ? req.body.credentialId.trim() : "") : existing.credentialId,
+            credentialUrl: existing.credentialUrl
+        };
+
+        if (req.body.issueMonth !== undefined) {
+            const parsedIssue = parseMonthStringToDate(req.body.issueMonth);
+            if (!parsedIssue) {
+                return res.status(400).json({
+                    error: "CERTIFICATION_INVALID_ISSUE_MONTH",
+                    message: "Invalid issue month format."
+                });
+            }
+            const currentUTC = new Date();
+            const currentYear = currentUTC.getUTCFullYear();
+            const currentMonth = currentUTC.getUTCMonth();
+            const parsedIssueYear = parsedIssue.getUTCFullYear();
+            const parsedIssueMonth = parsedIssue.getUTCMonth();
+
+            if (parsedIssueYear > currentYear || (parsedIssueYear === currentYear && parsedIssueMonth > currentMonth)) {
+                return res.status(400).json({
+                    error: "CERTIFICATION_FUTURE_ISSUE_MONTH",
+                    message: "Issue month cannot be in the future."
+                });
+            }
+            merged.issueDate = parsedIssue;
+        } else {
+            merged.issueDate = existing.issueDate;
+        }
+
+        // Expiration logic on merged state
+        if (merged.doesNotExpire) {
+            if (req.body.expirationMonth !== undefined && req.body.expirationMonth !== null && req.body.expirationMonth !== "") {
+                return res.status(400).json({
+                    error: "CERTIFICATION_CURRENT_EXPIRATION_CONFLICT",
+                    message: "Expiration month must be empty when certification does not expire."
+                });
+            }
+            merged.expirationDate = null;
+        } else {
+            if (req.body.expirationMonth !== undefined) {
+                if (req.body.expirationMonth === null || req.body.expirationMonth === "") {
+                    merged.expirationDate = null;
+                } else {
+                    const parsedExpiration = parseMonthStringToDate(req.body.expirationMonth);
+                    if (!parsedExpiration) {
+                        return res.status(400).json({
+                            error: "CERTIFICATION_INVALID_EXPIRATION_MONTH",
+                            message: "Invalid expiration month format."
+                        });
+                    }
+                    if (parsedExpiration < merged.issueDate) {
+                        return res.status(400).json({
+                            error: "CERTIFICATION_EXPIRATION_BEFORE_ISSUE",
+                            message: "Expiration month cannot be before issue month."
+                        });
+                    }
+                    merged.expirationDate = parsedExpiration;
+                }
+            } else {
+                // If it doesn't expire, keep existing but check date boundaries if issueMonth changed
+                merged.expirationDate = existing.expirationDate;
+                if (merged.expirationDate && merged.expirationDate < merged.issueDate) {
+                    return res.status(400).json({
+                        error: "CERTIFICATION_EXPIRATION_BEFORE_ISSUE",
+                        message: "Expiration month cannot be before issue month."
+                    });
+                }
+            }
+        }
+
+        // Credential URL validation in PATCH
+        if (Object.prototype.hasOwnProperty.call(req.body, "credentialUrl")) {
+            if (req.body.credentialUrl === null || req.body.credentialUrl === "") {
+                merged.credentialUrl = "";
+            } else {
+                if (typeof req.body.credentialUrl !== "string") {
+                    return res.status(400).json({
+                        error: "CERTIFICATION_INVALID_URL",
+                        message: "Invalid credential URL."
+                    });
+                }
+                const trimmedUrl = req.body.credentialUrl.trim();
+                if (trimmedUrl === "") {
+                    merged.credentialUrl = "";
+                } else {
+                    try {
+                        const parsedUrl = new URL(trimmedUrl);
+                        if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
+                            return res.status(400).json({
+                                error: "CERTIFICATION_INVALID_URL",
+                                message: "Invalid credential URL."
+                            });
+                        }
+                        merged.credentialUrl = trimmedUrl;
+                    } catch (e) {
+                        return res.status(400).json({
+                            error: "CERTIFICATION_INVALID_URL",
+                            message: "Invalid credential URL."
+                        });
+                    }
+                }
+            }
+        }
+
+        const updated = await Certification.findOneAndUpdate(
+            { _id: certificationId, user: req.userId },
+            { $set: merged },
+            { new: true, runValidators: true }
+        );
+
+        res.json(updated);
+    } catch (error) {
+        console.error("Update certification error:", error);
+        res.status(500).json({
+            error: "SERVER_ERROR",
+            message: "Server error"
+        });
+    }
+});
+
+// DELETE /api/profile/certification/:certificationId
+router.delete("/certification/:certificationId", verifyToken, async (req, res) => {
+    try {
+        const { certificationId } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(certificationId)) {
+            return res.status(400).json({
+                error: "INVALID_CERTIFICATION_ID",
+                message: "Invalid certification ID format."
+            });
+        }
+
+        const deleted = await Certification.findOneAndDelete({ _id: certificationId, user: req.userId });
+        if (!deleted) {
+            return res.status(404).json({
+                error: "CERTIFICATION_NOT_FOUND",
+                message: "Certification not found."
+            });
+        }
+
+        res.json({ message: "Certification deleted successfully" });
+    } catch (error) {
+        console.error("Delete certification error:", error);
+        res.status(500).json({
+            error: "SERVER_ERROR",
+            message: "Server error"
+        });
+    }
+});
+
+// GET /api/profile/certifications/:userId
+router.get("/certifications/:userId", verifyToken, async (req, res) => {
+    try {
+        const { userId } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(userId)) {
+            return res.status(400).json({
+                error: "INVALID_USER_ID",
+                message: "Invalid user ID format."
+            });
+        }
+
+        const user = await User.findById(userId);
+        if (!user) {
+            return res.status(404).json({
+                error: "USER_NOT_FOUND",
+                message: "User not found."
+            });
+        }
+
+        const certifications = await Certification.find({ user: userId }).sort({ issueDate: -1, _id: 1 });
+        res.json({ certifications });
+    } catch (error) {
+        console.error("Fetch certifications error:", error);
         res.status(500).json({
             error: "SERVER_ERROR",
             message: "Server error"

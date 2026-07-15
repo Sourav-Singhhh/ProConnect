@@ -61,5 +61,11 @@ userSchema.virtual("education", {
     foreignField: "user"
 });
 
+userSchema.virtual("certifications", {
+    ref: "Certification",
+    localField: "_id",
+    foreignField: "user"
+});
+
 const User = mongoose.model("User", userSchema);
 module.exports = User;

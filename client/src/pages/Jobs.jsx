@@ -722,6 +722,36 @@ export default function Jobs() {
                         </div>
                       )}
 
+                      {app.applicant?.certifications && app.applicant.certifications.length > 0 && (
+                        <div className="applicantCertifications" style={{ display: "flex", flexDirection: "column", gap: "6px", margin: "8px 0", padding: "10px", background: "#f8fafc", borderRadius: "8px", border: "1px solid #edf2f7" }}>
+                          <span style={{ fontSize: "11px", fontWeight: "700", color: "#64748b", textTransform: "uppercase", letterSpacing: "0.5px" }}>Certifications & Licenses:</span>
+                          {app.applicant.certifications.map(cert => {
+                            const issueDateStr = new Date(cert.issueDate).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" });
+                            const expDateStr = cert.expirationDate ? new Date(cert.expirationDate).toLocaleDateString("en-US", { month: "short", year: "numeric", timeZone: "UTC" }) : "";
+                            return (
+                              <div key={cert._id} style={{ fontSize: "13px", color: "#334155", display: "flex", flexWrap: "wrap", alignItems: "center", gap: "6px" }}>
+                                <strong>{cert.name}</strong>
+                                <span style={{ color: "#94a3b8" }}>·</span>
+                                <span>{cert.issuingOrganization}</span>
+                                <span style={{ color: "#94a3b8" }}>·</span>
+                                <span className="muted" style={{ fontSize: "12px" }}>
+                                  Issued: {issueDateStr}
+                                  {cert.doesNotExpire ? " · No Expiration Date" : cert.expirationDate ? ` · Expires: ${expDateStr}` : ""}
+                                </span>
+                                {cert.credentialUrl && (
+                                  <>
+                                    <span style={{ color: "#94a3b8" }}>·</span>
+                                    <a href={cert.credentialUrl} target="_blank" rel="noopener noreferrer" style={{ fontSize: "12px", color: "#2454d8", textDecoration: "none", fontWeight: "600" }}>
+                                      Verify ↗
+                                    </a>
+                                  </>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+
                       <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
                         <span className="muted tiny" style={{ fontWeight: 700 }}>Action:</span>
                         <button
