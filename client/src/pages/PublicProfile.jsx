@@ -10,6 +10,7 @@ import EducationSection from "../components/EducationSection";
 import CertificationSection from "../components/CertificationSection";
 import AchievementSection from "../components/AchievementSection";
 import LanguageSection from "../components/LanguageSection";
+import RecommendationSection from "../components/RecommendationSection";
 import SkillsExpertise from "../components/SkillsExpertise";
 import Toast from "../components/Toast";
 import ReportModal from "../components/ReportModal";
@@ -114,6 +115,7 @@ export default function PublicProfile() {
       <CertificationSection userId={userId} isOwnProfile={isSelf} />
       <AchievementSection userId={userId} isOwnProfile={isSelf} />
       <LanguageSection userId={userId} isOwnProfile={isSelf} />
+      <RecommendationSection userId={userId} isOwnProfile={isSelf} />
       <SkillsExpertise userId={userId} isOwnProfile={isSelf} isConnected={isConnected} />
 
       {/* Projects Section */}

@@ -9,6 +9,7 @@ import EducationSection from "../components/EducationSection";
 import CertificationSection from "../components/CertificationSection";
 import AchievementSection from "../components/AchievementSection";
 import LanguageSection from "../components/LanguageSection";
+import RecommendationSection from "../components/RecommendationSection";
 import SkillsExpertise from "../components/SkillsExpertise";
 import { ProfileSkeleton } from "../components/Skeleton";
 import Toast from "../components/Toast";
@@ -137,6 +138,7 @@ export default function Profile() {
         <CertificationSection userId={profile._id} isOwnProfile={true} />
         <AchievementSection userId={profile._id} isOwnProfile={true} />
         <LanguageSection userId={profile._id} isOwnProfile={true} />
+        <RecommendationSection userId={profile._id} isOwnProfile={true} />
         <SkillsExpertise userId={profile._id} isOwnProfile={true} isConnected={false} />
 
         {/* Projects Section */}

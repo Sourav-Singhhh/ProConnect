@@ -14,7 +14,7 @@ const notificationSchema = new mongoose.Schema(
         },
         type: {
             type: String,
-            enum: ["connection_request", "connection_accepted", "like", "comment", "job_application", "application_status", "project_like", "project_comment", "endorsement"],
+            enum: ["connection_request", "connection_accepted", "like", "comment", "job_application", "application_status", "project_like", "project_comment", "endorsement", "recommendation_request", "recommendation_completed"],
             required: true
         },
         relatedPost: {

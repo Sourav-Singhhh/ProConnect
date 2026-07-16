@@ -7,6 +7,8 @@ const Education = require("../models/Education");
 const Certification = require("../models/Certification");
 const Achievement = require("../models/Achievement");
 const UserLanguage = require("../models/UserLanguage");
+const Recommendation = require("../models/Recommendation");
+const Notification = require("../models/Notification");
 
 const router = express.Router();
 
@@ -1422,6 +1424,522 @@ router.get("/languages/:userId", verifyToken, async (req, res) => {
         res.json({ languages: responsePayload });
     } catch (error) {
         console.error("Fetch languages error:", error);
+        res.status(500).json({
+            error: "SERVER_ERROR",
+            message: "Server error"
+        });
+    }
+});
+
+// -----------------------------------------------------------------------------
+// RECOMMENDATION ENDPOINTS
+// -------------------------------------------------------------
+
+// POST /api/profile/recommendation/request
+router.post("/recommendation/request", verifyToken, async (req, res) => {
+    try {
+        const { writerId, requestMessage, relationship } = req.body;
+
+        if (!writerId || !relationship) {
+            return res.status(400).json({
+                error: "RECOMMENDATION_REQUIRED_FIELD",
+                message: "Required fields are missing."
+            });
+        }
+
+        if (!mongoose.Types.ObjectId.isValid(writerId)) {
+            return res.status(400).json({
+                error: "INVALID_USER_ID",
+                message: "Invalid user ID format."
+            });
+        }
+
+        if (String(writerId) === String(req.userId)) {
+            return res.status(400).json({
+                error: "RECOMMENDATION_SELF",
+                message: "You cannot request a recommendation from yourself."
+            });
+        }
+
+        const validRelationships = ["manager", "colleague", "team_lead", "client", "mentor", "professor", "recruiter", "other"];
+        if (!validRelationships.includes(relationship)) {
+            return res.status(400).json({
+                error: "RECOMMENDATION_INVALID_RELATIONSHIP",
+                message: "Invalid relationship type."
+            });
+        }
+
+        // Connection Check
+        const requesterUser = await User.findById(req.userId);
+        if (!requesterUser || !requesterUser.connections.map(String).includes(String(writerId))) {
+            return res.status(400).json({
+                error: "RECOMMENDATION_NOT_CONNECTED",
+                message: "You can only request recommendations from your connections."
+            });
+        }
+
+        // Check for duplicate pending requests
+        const existingPending = await Recommendation.findOne({
+            requester: req.userId,
+            writer: writerId,
+            status: "pending"
+        });
+        if (existingPending) {
+            return res.status(409).json({
+                error: "RECOMMENDATION_DUPLICATE_PENDING",
+                message: "You already have a pending recommendation request with this connection."
+            });
+        }
+
+        const newRequest = await Recommendation.create({
+            requester: req.userId,
+            writer: writerId,
+            status: "pending",
+            requestMessage: requestMessage || "",
+            relationship
+        });
+
+        // Send notification & deduplicate
+        const existingNotif = await Notification.findOne({
+            recipient: writerId,
+            actor: req.userId,
+            type: "recommendation_request",
+            read: false
+        });
+        if (!existingNotif) {
+            await Notification.create({
+                recipient: writerId,
+                actor: req.userId,
+                type: "recommendation_request"
+            });
+        }
+
+        res.status(201).json(newRequest);
+    } catch (error) {
+        console.error("Request recommendation error:", error);
+        res.status(500).json({
+            error: "SERVER_ERROR",
+            message: "Server error"
+        });
+    }
+});
+
+// POST /api/profile/recommendation/respond/:recommendationId
+router.post("/recommendation/respond/:recommendationId", verifyToken, async (req, res) => {
+    try {
+        const { recommendationId } = req.params;
+        const { content, relationship } = req.body;
+
+        if (!content || !content.trim()) {
+            return res.status(400).json({
+                error: "RECOMMENDATION_CONTENT_REQUIRED",
+                message: "Recommendation content is required."
+            });
+        }
+
+        if (!mongoose.Types.ObjectId.isValid(recommendationId)) {
+            return res.status(400).json({
+                error: "INVALID_RECOMMENDATION_ID",
+                message: "Invalid recommendation ID format."
+            });
+        }
+
+        const rec = await Recommendation.findOne({
+            _id: recommendationId,
+            writer: req.userId,
+            status: "pending"
+        });
+
+        if (!rec) {
+            return res.status(404).json({
+                error: "RECOMMENDATION_NOT_FOUND",
+                message: "Pending recommendation request not found."
+            });
+        }
+
+        const updates = {
+            status: "completed",
+            content: content.trim(),
+            completedAt: new Date()
+        };
+
+        if (relationship) {
+            const validRelationships = ["manager", "colleague", "team_lead", "client", "mentor", "professor", "recruiter", "other"];
+            if (validRelationships.includes(relationship)) {
+                updates.relationship = relationship;
+            }
+        }
+
+        const updated = await Recommendation.findByIdAndUpdate(
+            recommendationId,
+            { $set: updates },
+            { new: true }
+        );
+
+        // Send notification & deduplicate
+        const existingNotif = await Notification.findOne({
+            recipient: rec.requester,
+            actor: req.userId,
+            type: "recommendation_completed",
+            read: false
+        });
+        if (!existingNotif) {
+            await Notification.create({
+                recipient: rec.requester,
+                actor: req.userId,
+                type: "recommendation_completed"
+            });
+        }
+
+        res.json(updated);
+    } catch (error) {
+        console.error("Respond recommendation error:", error);
+        res.status(500).json({
+            error: "SERVER_ERROR",
+            message: "Server error"
+        });
+    }
+});
+
+// POST /api/profile/recommendation/give
+router.post("/recommendation/give", verifyToken, async (req, res) => {
+    try {
+        const { recipientId, content, relationship } = req.body;
+
+        if (!recipientId || !content || !content.trim() || !relationship) {
+            return res.status(400).json({
+                error: "RECOMMENDATION_REQUIRED_FIELD",
+                message: "Required fields are missing."
+            });
+        }
+
+        if (!mongoose.Types.ObjectId.isValid(recipientId)) {
+            return res.status(400).json({
+                error: "INVALID_USER_ID",
+                message: "Invalid user ID format."
+            });
+        }
+
+        if (String(recipientId) === String(req.userId)) {
+            return res.status(400).json({
+                error: "RECOMMENDATION_SELF",
+                message: "You cannot write a recommendation for yourself."
+            });
+        }
+
+        const validRelationships = ["manager", "colleague", "team_lead", "client", "mentor", "professor", "recruiter", "other"];
+        if (!validRelationships.includes(relationship)) {
+            return res.status(400).json({
+                error: "RECOMMENDATION_INVALID_RELATIONSHIP",
+                message: "Invalid relationship type."
+            });
+        }
+
+        // Connection Check
+        const writerUser = await User.findById(req.userId);
+        if (!writerUser || !writerUser.connections.map(String).includes(String(recipientId))) {
+            return res.status(400).json({
+                error: "RECOMMENDATION_NOT_CONNECTED",
+                message: "You can only write recommendations for your connections."
+            });
+        }
+
+        // Option B Check: Detect pending request and complete it instead
+        const pendingRequest = await Recommendation.findOne({
+            requester: recipientId,
+            writer: req.userId,
+            status: "pending"
+        });
+
+        if (pendingRequest) {
+            pendingRequest.status = "completed";
+            pendingRequest.content = content.trim();
+            pendingRequest.relationship = relationship;
+            pendingRequest.completedAt = new Date();
+            await pendingRequest.save();
+
+            // Notify & deduplicate
+            const existingNotif = await Notification.findOne({
+                recipient: recipientId,
+                actor: req.userId,
+                type: "recommendation_completed",
+                read: false
+            });
+            if (!existingNotif) {
+                await Notification.create({
+                    recipient: recipientId,
+                    actor: req.userId,
+                    type: "recommendation_completed"
+                });
+            }
+
+            return res.json(pendingRequest);
+        }
+
+        // Else directly create
+        const newRec = await Recommendation.create({
+            requester: recipientId,
+            writer: req.userId,
+            status: "completed",
+            content: content.trim(),
+            relationship,
+            completedAt: new Date(),
+            visible: false // defaults to false
+        });
+
+        // Notify & deduplicate
+        const existingNotif = await Notification.findOne({
+            recipient: recipientId,
+            actor: req.userId,
+            type: "recommendation_completed",
+            read: false
+        });
+        if (!existingNotif) {
+            await Notification.create({
+                recipient: recipientId,
+                actor: req.userId,
+                type: "recommendation_completed"
+            });
+        }
+
+        res.status(201).json(newRec);
+    } catch (error) {
+        console.error("Give recommendation error:", error);
+        res.status(500).json({
+            error: "SERVER_ERROR",
+            message: "Server error"
+        });
+    }
+});
+
+// PATCH /api/profile/recommendation/visibility/:recommendationId
+router.patch("/recommendation/visibility/:recommendationId", verifyToken, async (req, res) => {
+    try {
+        const { recommendationId } = req.params;
+        const { visible } = req.body;
+
+        if (visible === undefined || typeof visible !== "boolean") {
+            return res.status(400).json({
+                error: "RECOMMENDATION_INVALID_VISIBILITY",
+                message: "Visibility parameter must be a boolean."
+            });
+        }
+
+        if (!mongoose.Types.ObjectId.isValid(recommendationId)) {
+            return res.status(400).json({
+                error: "INVALID_RECOMMENDATION_ID",
+                message: "Invalid recommendation ID format."
+            });
+        }
+
+        const rec = await Recommendation.findOne({
+            _id: recommendationId,
+            requester: req.userId
+        });
+
+        if (!rec) {
+            return res.status(404).json({
+                error: "RECOMMENDATION_NOT_FOUND",
+                message: "Recommendation not found."
+            });
+        }
+
+        rec.visible = visible;
+        await rec.save();
+
+        res.json(rec);
+    } catch (error) {
+        console.error("Visibility toggle error:", error);
+        res.status(500).json({
+            error: "SERVER_ERROR",
+            message: "Server error"
+        });
+    }
+});
+
+// PATCH /api/profile/recommendation/edit/:recommendationId
+router.patch("/recommendation/edit/:recommendationId", verifyToken, async (req, res) => {
+    try {
+        const { recommendationId } = req.params;
+        const { content, relationship } = req.body;
+
+        if (!mongoose.Types.ObjectId.isValid(recommendationId)) {
+            return res.status(400).json({
+                error: "INVALID_RECOMMENDATION_ID",
+                message: "Invalid recommendation ID format."
+            });
+        }
+
+        const rec = await Recommendation.findOne({
+            _id: recommendationId,
+            writer: req.userId,
+            status: "completed"
+        });
+
+        if (!rec) {
+            return res.status(404).json({
+                error: "RECOMMENDATION_NOT_FOUND",
+                message: "Recommendation not found."
+            });
+        }
+
+        const updates = {};
+        if (content !== undefined) {
+            if (!content || !content.trim()) {
+                return res.status(400).json({
+                    error: "RECOMMENDATION_CONTENT_REQUIRED",
+                    message: "Recommendation content is required."
+                });
+            }
+            updates.content = content.trim();
+        }
+
+        if (relationship !== undefined) {
+            const validRelationships = ["manager", "colleague", "team_lead", "client", "mentor", "professor", "recruiter", "other"];
+            if (!validRelationships.includes(relationship)) {
+                return res.status(400).json({
+                    error: "RECOMMENDATION_INVALID_RELATIONSHIP",
+                    message: "Invalid relationship type."
+                });
+            }
+            updates.relationship = relationship;
+        }
+
+        const updated = await Recommendation.findByIdAndUpdate(
+            recommendationId,
+            { $set: updates },
+            { new: true }
+        );
+
+        res.json(updated);
+    } catch (error) {
+        console.error("Edit recommendation error:", error);
+        res.status(500).json({
+            error: "SERVER_ERROR",
+            message: "Server error"
+        });
+    }
+});
+
+// GET /api/profile/recommendations/pending
+router.get("/recommendations/pending", verifyToken, async (req, res) => {
+    try {
+        const list = await Recommendation.find({
+            writer: req.userId,
+            status: "pending"
+        })
+            .populate("requester", "name headline avatar")
+            .sort({ createdAt: -1 });
+
+        res.json({ pending: list });
+    } catch (error) {
+        console.error("Fetch pending recommendations error:", error);
+        res.status(500).json({
+            error: "SERVER_ERROR",
+            message: "Server error"
+        });
+    }
+});
+
+// GET /api/profile/recommendations/given/:userId
+router.get("/recommendations/given/:userId", verifyToken, async (req, res) => {
+    try {
+        const { userId } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(userId)) {
+            return res.status(400).json({
+                error: "INVALID_USER_ID",
+                message: "Invalid user ID format."
+            });
+        }
+
+        const user = await User.findById(userId);
+        if (!user) {
+            return res.status(404).json({
+                error: "USER_NOT_FOUND",
+                message: "User not found."
+            });
+        }
+
+        const query = { writer: userId, status: "completed" };
+
+        const list = await Recommendation.find(query)
+            .populate("requester", "name headline avatar")
+            .sort({ completedAt: -1, _id: 1 });
+
+        res.json({ recommendations: list });
+    } catch (error) {
+        console.error("Fetch given recommendations error:", error);
+        res.status(500).json({
+            error: "SERVER_ERROR",
+            message: "Server error"
+        });
+    }
+});
+
+// GET /api/profile/recommendations/:userId
+router.get("/recommendations/:userId", verifyToken, async (req, res) => {
+    try {
+        const { userId } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(userId)) {
+            return res.status(400).json({
+                error: "INVALID_USER_ID",
+                message: "Invalid user ID format."
+            });
+        }
+
+        const user = await User.findById(userId);
+        if (!user) {
+            return res.status(404).json({
+                error: "USER_NOT_FOUND",
+                message: "User not found."
+            });
+        }
+
+        const query = { requester: userId, status: "completed" };
+        if (String(req.userId) !== String(userId)) {
+            query.visible = true;
+        }
+
+        const list = await Recommendation.find(query)
+            .populate("writer", "name headline avatar")
+            .sort({ completedAt: -1, _id: 1 });
+
+        res.json({ recommendations: list });
+    } catch (error) {
+        console.error("Fetch recommendations error:", error);
+        res.status(500).json({
+            error: "SERVER_ERROR",
+            message: "Server error"
+        });
+    }
+});
+
+// DELETE /api/profile/recommendation/:recommendationId
+router.delete("/recommendation/:recommendationId", verifyToken, async (req, res) => {
+    try {
+        const { recommendationId } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(recommendationId)) {
+            return res.status(400).json({
+                error: "INVALID_RECOMMENDATION_ID",
+                message: "Invalid recommendation ID format."
+            });
+        }
+
+        const deleted = await Recommendation.findOneAndDelete({
+            _id: recommendationId,
+            $or: [{ writer: req.userId }, { requester: req.userId }]
+        });
+
+        if (!deleted) {
+            return res.status(404).json({
+                error: "RECOMMENDATION_NOT_FOUND",
+                message: "Recommendation not found."
+            });
+        }
+
+        res.json({ message: "Recommendation deleted successfully" });
+    } catch (error) {
+        console.error("Delete recommendation error:", error);
         res.status(500).json({
             error: "SERVER_ERROR",
             message: "Server error"
