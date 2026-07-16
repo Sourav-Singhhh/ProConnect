@@ -5,6 +5,7 @@ const SavedItem = require("../models/SavedItem");
 const verifyToken = require("../middleware/authMiddleware");
 const rateLimiter = require("../middleware/rateLimiter");
 const validateObjectId = require("../middleware/validateObjectId");
+const { validateBase64Image } = require("../utils/imageValidation");
 
 const router = express.Router();
 
@@ -30,6 +31,15 @@ router.post("/", verifyToken, postCreationLimiter, async (req, res) => {
         }
         if (content.length > 5000) {
             return res.status(400).json({ error: "BAD_REQUEST", message: "Post content cannot exceed 5000 characters" });
+        }
+
+        // Validate image before writing to MongoDB
+        if (image) {
+            try {
+                validateBase64Image(image);
+            } catch (err) {
+                return res.status(400).json({ error: "INVALID_IMAGE", message: err.message });
+            }
         }
 
         const normalizedContent = content.trim().replace(/[ \t]+/g, " ");
@@ -126,6 +136,15 @@ router.put("/:postId", verifyToken, validateObjectId("postId"), async (req, res)
         }
         if (content.length > 5000) {
             return res.status(400).json({ error: "BAD_REQUEST", message: "Post content cannot exceed 5000 characters" });
+        }
+
+        // Validate image before writing to MongoDB
+        if (image) {
+            try {
+                validateBase64Image(image);
+            } catch (err) {
+                return res.status(400).json({ error: "INVALID_IMAGE", message: err.message });
+            }
         }
 
         const post = await Post.findById(req.params.postId);

@@ -6,41 +6,10 @@ const verifyToken = require("../middleware/authMiddleware");
 const validateObjectId = require("../middleware/validateObjectId");
 const AnalyticsEvent = require("../models/AnalyticsEvent");
 const analyticsService = require("../services/analyticsService");
+const { validateBase64Image } = require("../utils/imageValidation");
+
 
 const router = express.Router();
-
-// Helper functions for validation
-function validateImage(base64Str) {
-    if (!base64Str) return true;
-    const matches = base64Str.match(/^data:(image\/[a-zA-Z+-]+);base64,/);
-    if (!matches) {
-        throw new Error("Invalid image format. Must be a valid base64 data URI.");
-    }
-    const mimeType = matches[1];
-    const allowedMimes = ["image/jpeg", "image/png", "image/gif", "image/webp", "image/jpg"];
-    if (!allowedMimes.includes(mimeType)) {
-        throw new Error("Invalid image type. Only JPEG, PNG, GIF, and WEBP are allowed.");
-    }
-    const stringLength = base64Str.length - matches[0].length;
-    const sizeInBytes = (stringLength * 3) / 4;
-    if (sizeInBytes > 2 * 1024 * 1024) {
-        throw new Error("Image size must be less than 2MB.");
-    }
-    return true;
-}
-
-function validateUrl(urlStr, fieldName) {
-    if (!urlStr || !urlStr.trim()) return true;
-    try {
-        const parsed = new URL(urlStr);
-        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-            throw new Error();
-        }
-        return true;
-    } catch (_) {
-        throw new Error(`Invalid ${fieldName} URL. Must start with http:// or https://`);
-    }
-}
 
 // GET /api/projects/user/:userId
 router.get("/user/:userId", verifyToken, validateObjectId("userId"), async (req, res) => {
@@ -97,11 +66,27 @@ router.post("/", verifyToken, async (req, res) => {
         }
 
         try {
-            validateImage(image);
-            validateUrl(githubUrl, "GitHub");
-            validateUrl(liveUrl, "Live Demo");
+            validateBase64Image(image);
         } catch (validationError) {
             return res.status(400).send(validationError.message);
+        }
+
+        // Validate URLs
+        if (githubUrl && githubUrl.trim()) {
+            try {
+                const parsed = new URL(githubUrl);
+                if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error();
+            } catch (_) {
+                return res.status(400).send("Invalid GitHub URL. Must start with http:// or https://");
+            }
+        }
+        if (liveUrl && liveUrl.trim()) {
+            try {
+                const parsed = new URL(liveUrl);
+                if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error();
+            } catch (_) {
+                return res.status(400).send("Invalid Live Demo URL. Must start with http:// or https://");
+            }
         }
 
         // Process technologies as an array of trimmed strings
@@ -165,11 +150,27 @@ router.put("/:projectId", verifyToken, validateObjectId("projectId"), async (req
         }
 
         try {
-            if (image !== undefined) validateImage(image);
-            if (githubUrl !== undefined) validateUrl(githubUrl, "GitHub");
-            if (liveUrl !== undefined) validateUrl(liveUrl, "Live Demo");
+            if (image !== undefined) validateBase64Image(image);
         } catch (validationError) {
             return res.status(400).send(validationError.message);
+        }
+
+        // Validate URLs
+        if (githubUrl !== undefined && githubUrl && githubUrl.trim()) {
+            try {
+                const parsed = new URL(githubUrl);
+                if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error();
+            } catch (_) {
+                return res.status(400).send("Invalid GitHub URL. Must start with http:// or https://");
+            }
+        }
+        if (liveUrl !== undefined && liveUrl && liveUrl.trim()) {
+            try {
+                const parsed = new URL(liveUrl);
+                if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error();
+            } catch (_) {
+                return res.status(400).send("Invalid Live Demo URL. Must start with http:// or https://");
+            }
         }
 
         if (technologies !== undefined) {

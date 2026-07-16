@@ -5,8 +5,8 @@ const Notification = require("../models/Notification");
 const verifyToken = require("../middleware/authMiddleware");
 const validateObjectId = require("../middleware/validateObjectId");
 const { getRecommendations } = require("../services/recommendationService");
-
 const analyticsService = require("../services/analyticsService");
+const { validateBase64Image } = require("../utils/imageValidation");
 
 const router = express.Router();
 
@@ -30,8 +30,25 @@ router.put("/my-profile", verifyToken, async (req, res) => {
         if (headline !== undefined) updates.headline = headline;
         if (bio !== undefined) updates.bio = bio;
         if (skills !== undefined) updates.skills = skills;
-        if (avatar !== undefined) updates.avatar = avatar;
-        if (coverImage !== undefined) updates.coverImage = coverImage;
+
+        // Validate Base64 images before persisting to MongoDB
+        if (avatar !== undefined) {
+            try {
+                validateBase64Image(avatar);
+            } catch (err) {
+                return res.status(400).json({ error: "INVALID_IMAGE", message: `Avatar: ${err.message}` });
+            }
+            updates.avatar = avatar;
+        }
+        if (coverImage !== undefined) {
+            try {
+                validateBase64Image(coverImage);
+            } catch (err) {
+                return res.status(400).json({ error: "INVALID_IMAGE", message: `Cover image: ${err.message}` });
+            }
+            updates.coverImage = coverImage;
+        }
+
         if (socialLinks !== undefined) updates.socialLinks = socialLinks;
 
         const user = await User.findByIdAndUpdate(req.userId, updates, {
