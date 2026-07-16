@@ -66,5 +66,9 @@ const projectSchema = new mongoose.Schema(
     { timestamps: true }
 );
 
+// Query optimization indexes
+// Supports: GET /api/projects/user/:userId (user profile projects sorted by createdAt desc)
+projectSchema.index({ owner: 1, createdAt: -1 });
+
 const Project = mongoose.model("Project", projectSchema);
 module.exports = Project;
