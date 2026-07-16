@@ -5,7 +5,7 @@ const { Server } = require("socket.io");
 const jwt = require("jsonwebtoken");
 const helmet = require("helmet");
 const cors = require("cors");
-const mongoSanitize = require("express-mongo-sanitize");
+const mongoSanitize = require("./middleware/mongoSanitize");
 
 const { JWT_SECRET, MONGODB_URI, PORT, CORS_ORIGINS } = require("./config");
 
@@ -121,8 +121,9 @@ app.use(
 app.use(express.json({ limit: "5mb" }));
 
 // 4. NoSQL injection sanitisation: strips $ and . from request body, params,
-//    and query strings, preventing MongoDB operator injection attacks
+//    query strings, and headers, preventing MongoDB operator injection attacks
 //    (e.g. {"email": {"$gt": ""}} in login payloads).
+//    Express 5 compatible — mutates read-only req.query in place instead of reassigning.
 app.use(mongoSanitize());
 
 // ── Inject Socket.IO instance into request context ────────────────────────────
