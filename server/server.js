@@ -7,7 +7,7 @@ const helmet = require("helmet");
 const cors = require("cors");
 const mongoSanitize = require("./middleware/mongoSanitize");
 
-const { JWT_SECRET, MONGODB_URI, PORT, CORS_ORIGINS } = require("./config");
+const { JWT_SECRET, MONGODB_URI, PORT, CORS_ORIGINS, NODE_ENV } = require("./config");
 
 const authRoutes = require("./routes/authRoutes");
 const userRoutes = require("./routes/userRoutes");
@@ -76,8 +76,22 @@ io.on("connection", (socket) => {
 // ── Database ──────────────────────────────────────────────────────────────────
 mongoose
     .connect(MONGODB_URI)
-    .then(() => console.log("MongoDB connected"))
-    .catch((error) => console.log("MongoDB connection error:", error));
+    .then(() => console.log("[db] MongoDB connected"))
+    .catch((error) => {
+        console.error("[db] Initial MongoDB connection failed:", error.message);
+        process.exit(1);
+    });
+
+// Log MongoDB lifecycle events for operational visibility
+mongoose.connection.on("disconnected", () =>
+    console.warn("[db] MongoDB disconnected")
+);
+mongoose.connection.on("reconnected", () =>
+    console.log("[db] MongoDB reconnected")
+);
+mongoose.connection.on("error", (err) =>
+    console.error("[db] MongoDB connection error:", err.message)
+);
 
 // ── Security Middleware ───────────────────────────────────────────────────────
 
@@ -152,6 +166,28 @@ app.get("/", (req, res) => {
     res.send("ProConnect Server is Working");
 });
 
+// ── Health Endpoint ───────────────────────────────────────────────────────────
+// No authentication required. Used by load balancers and monitoring systems.
+app.get("/health", (req, res) => {
+    const dbState = mongoose.connection.readyState;
+    // 0 = disconnected, 1 = connected, 2 = connecting, 3 = disconnecting
+    const dbStatus = dbState === 1 ? "connected" : "disconnected";
+
+    let version = "unknown";
+    try {
+        version = require("./package.json").version || "unknown";
+    } catch (_) { /* package.json may not have a version field */ }
+
+    res.status(200).json({
+        status: "ok",
+        uptime: process.uptime(),
+        timestamp: new Date().toISOString(),
+        environment: NODE_ENV,
+        database: dbStatus,
+        version
+    });
+});
+
 // ── 404 Handler ───────────────────────────────────────────────────────────────
 // Must be registered AFTER all routes. Returns JSON so API clients receive a
 // consistent error format instead of the Express default HTML 404 page.
@@ -186,7 +222,57 @@ app.use((err, req, res, next) => {
     });
 });
 
+// ── Process-level Error Guards ────────────────────────────────────────────────
+// Catch asynchronous errors that escape route handlers without crashing silently.
+process.on("unhandledRejection", (reason) => {
+    console.error("[process] Unhandled promise rejection:", reason);
+    // Do not exit — log and continue; routes have their own error handlers.
+});
+
+// Catch synchronous errors thrown outside of any try/catch.
+process.on("uncaughtException", (err) => {
+    console.error("[process] Uncaught exception — shutting down safely:", err);
+    gracefulShutdown("uncaughtException", 1);
+});
+
+// ── Graceful Shutdown ─────────────────────────────────────────────────────────
+// Ensures in-flight requests are drained before the process exits.
+// Shutdown order: stop HTTP → close Socket.IO → close MongoDB → exit.
+function gracefulShutdown(signal, code = 0) {
+    console.log(`\n[shutdown] Received ${signal}. Starting graceful shutdown...`);
+    server.close(() => {
+        console.log("[shutdown] HTTP server closed. No new connections accepted.");
+        io.close(() => {
+            console.log("[shutdown] Socket.IO closed.");
+            mongoose.connection.close(false).then(() => {
+                console.log("[shutdown] MongoDB connection closed.");
+                console.log("[shutdown] Goodbye.");
+                process.exit(code);
+            }).catch((err) => {
+                console.error("[shutdown] Error closing MongoDB:", err.message);
+                process.exit(1);
+            });
+        });
+    });
+
+    // Force exit after 10 s if shutdown hangs (e.g. stuck DB query)
+    setTimeout(() => {
+        console.error("[shutdown] Graceful shutdown timed out after 10 s. Forcing exit.");
+        process.exit(1);
+    }, 10_000).unref();
+}
+
+process.on("SIGINT",  () => gracefulShutdown("SIGINT"));
+process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
+
 // ── Start ─────────────────────────────────────────────────────────────────────
 server.listen(PORT, () => {
-    console.log(`Server is running on port ${PORT}`);
+    console.log("\n======================================");
+    console.log("  ProConnect API");
+    console.log("======================================");
+    console.log(`  ✓ Environment : ${NODE_ENV}`);
+    console.log(`  ✓ Port        : ${PORT}`);
+    console.log(`  ✓ Socket.IO   : initialized`);
+    console.log(`  ✓ API         : ready`);
+    console.log("======================================\n");
 });
