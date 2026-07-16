@@ -343,22 +343,21 @@ export default function RecommendationSection({ userId, isOwnProfile }) {
               ) : (
                 <div style={{ display: "grid", gap: "16px" }}>
                   {receivedRecs.map((item) => (
-                    <article className="professionalCard" key={item._id} style={{ padding: "16px", background: "#f8fafc", borderRadius: "8px" }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "8px" }}>
+                    <article className="professionalCard recCard" key={item._id}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "12px" }}>
                         <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
                           {item.writer?.avatar ? (
-                            <img src={item.writer.avatar} alt={item.writer.name} style={{ width: "40px", height: "40px", borderRadius: "50%", objectFit: "cover" }} />
+                            <img src={item.writer.avatar} alt={item.writer.name} style={{ width: "44px", height: "44px", borderRadius: "50%", objectFit: "cover" }} />
                           ) : (
-                            <div style={{ width: "40px", height: "40px", borderRadius: "50%", background: "#cbd5e1", display: "grid", placeItems: "center", fontWeight: "600" }}>
+                            <div style={{ width: "44px", height: "44px", borderRadius: "50%", background: "#cbd5e1", display: "grid", placeItems: "center", fontWeight: "600" }}>
                               {item.writer?.name?.[0]}
                             </div>
                           )}
                           <div>
                             <h4 style={{ margin: 0, fontSize: "15px" }}>{item.writer?.name}</h4>
-                            <p style={{ margin: 0, fontSize: "13px", color: "#64748b" }}>{item.writer?.headline}</p>
-                            <span style={{ fontSize: "11px", color: "#94a3b8" }}>
-                              {relationshipLabels[item.relationship]} • Completed {new Date(item.completedAt).toLocaleDateString()}
-                            </span>
+                            <p className="rec-author-headline">{item.writer?.headline}</p>
+                            <span className="rec-badge">{relationshipLabels[item.relationship]}</span>
+                            <span className="rec-meta-text">Completed {new Date(item.completedAt).toLocaleDateString()}</span>
                           </div>
                         </div>
 
@@ -386,7 +385,7 @@ export default function RecommendationSection({ userId, isOwnProfile }) {
                           )}
                         </div>
                       </div>
-                      <p style={{ margin: 0, fontSize: "14px", whiteSpace: "pre-line", color: "#334155" }}>{item.content}</p>
+                      <p className="rec-body-text">{item.content}</p>
                     </article>
                   ))}
                 </div>
@@ -402,22 +401,21 @@ export default function RecommendationSection({ userId, isOwnProfile }) {
               ) : (
                 <div style={{ display: "grid", gap: "16px" }}>
                   {givenRecs.map((item) => (
-                    <article className="professionalCard" key={item._id} style={{ padding: "16px", background: "#f8fafc", borderRadius: "8px" }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "8px" }}>
+                    <article className="professionalCard recCard" key={item._id}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "12px" }}>
                         <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
                           {item.requester?.avatar ? (
-                            <img src={item.requester.avatar} alt={item.requester.name} style={{ width: "40px", height: "40px", borderRadius: "50%", objectFit: "cover" }} />
+                            <img src={item.requester.avatar} alt={item.requester.name} style={{ width: "44px", height: "44px", borderRadius: "50%", objectFit: "cover" }} />
                           ) : (
-                            <div style={{ width: "40px", height: "40px", borderRadius: "50%", background: "#cbd5e1", display: "grid", placeItems: "center", fontWeight: "600" }}>
+                            <div style={{ width: "44px", height: "44px", borderRadius: "50%", background: "#cbd5e1", display: "grid", placeItems: "center", fontWeight: "600" }}>
                               {item.requester?.name?.[0]}
                             </div>
                           )}
                           <div>
                             <h4 style={{ margin: 0, fontSize: "15px" }}>{item.requester?.name}</h4>
-                            <p style={{ margin: 0, fontSize: "13px", color: "#64748b" }}>{item.requester?.headline}</p>
-                            <span style={{ fontSize: "11px", color: "#94a3b8" }}>
-                              {relationshipLabels[item.relationship]} • Completed {new Date(item.completedAt).toLocaleDateString()}
-                            </span>
+                            <p className="rec-author-headline">{item.requester?.headline}</p>
+                            <span className="rec-badge">{relationshipLabels[item.relationship]}</span>
+                            <span className="rec-meta-text">Completed {new Date(item.completedAt).toLocaleDateString()}</span>
                           </div>
                         </div>
 
@@ -433,7 +431,7 @@ export default function RecommendationSection({ userId, isOwnProfile }) {
                           )}
                         </div>
                       </div>
-                      <p style={{ margin: 0, fontSize: "14px", whiteSpace: "pre-line", color: "#334155" }}>{item.content}</p>
+                      <p className="rec-body-text">{item.content}</p>
                     </article>
                   ))}
                 </div>
@@ -449,22 +447,21 @@ export default function RecommendationSection({ userId, isOwnProfile }) {
               ) : (
                 <div style={{ display: "grid", gap: "16px" }}>
                   {pendingRequests.map((item) => (
-                    <article className="professionalCard" key={item._id} style={{ padding: "16px", background: "#f8fafc", borderRadius: "8px" }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "8px" }}>
+                    <article className="professionalCard recCard" key={item._id}>
+                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: "12px" }}>
                         <div style={{ display: "flex", gap: "12px", alignItems: "center" }}>
                           {item.requester?.avatar ? (
-                            <img src={item.requester.avatar} alt={item.requester.name} style={{ width: "40px", height: "40px", borderRadius: "50%", objectFit: "cover" }} />
+                            <img src={item.requester.avatar} alt={item.requester.name} style={{ width: "44px", height: "44px", borderRadius: "50%", objectFit: "cover" }} />
                           ) : (
-                            <div style={{ width: "40px", height: "40px", borderRadius: "50%", background: "#cbd5e1", display: "grid", placeItems: "center", fontWeight: "600" }}>
+                            <div style={{ width: "44px", height: "44px", borderRadius: "50%", background: "#cbd5e1", display: "grid", placeItems: "center", fontWeight: "600" }}>
                               {item.requester?.name?.[0]}
                             </div>
                           )}
                           <div>
                             <h4 style={{ margin: 0, fontSize: "15px" }}>{item.requester?.name}</h4>
-                            <p style={{ margin: 0, fontSize: "13px", color: "#64748b" }}>{item.requester?.headline}</p>
-                            <span style={{ fontSize: "11px", color: "#94a3b8" }}>
-                              Requested {relationshipLabels[item.relationship]} • {new Date(item.createdAt).toLocaleDateString()}
-                            </span>
+                            <p className="rec-author-headline">{item.requester?.headline}</p>
+                            <span className="rec-badge">{relationshipLabels[item.relationship]}</span>
+                            <span className="rec-meta-text">Requested • {new Date(item.createdAt).toLocaleDateString()}</span>
                           </div>
                         </div>
 

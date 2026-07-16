@@ -132,103 +132,111 @@ export default function Profile() {
           </div>
         </section>
 
-        <ProfileSections user={preview} />
-        <ExperienceSection userId={profile._id} isOwnProfile={true} />
-        <EducationSection userId={profile._id} isOwnProfile={true} />
-        <CertificationSection userId={profile._id} isOwnProfile={true} />
-        <AchievementSection userId={profile._id} isOwnProfile={true} />
-        <LanguageSection userId={profile._id} isOwnProfile={true} />
-        <RecommendationSection userId={profile._id} isOwnProfile={true} />
-        <SkillsExpertise userId={profile._id} isOwnProfile={true} isConnected={false} />
+        <div className="profileGrid">
+          <div className="profileMainCol">
+            <ProfileSections user={preview} />
+            <ExperienceSection userId={profile._id} isOwnProfile={true} />
+            <EducationSection userId={profile._id} isOwnProfile={true} />
 
-        {/* Projects Section */}
-        <section className="card publicSection">
-          <div className="sectionHeaderWithAction" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
-            <div>
-              <span className="eyebrow">PORTFOLIO</span>
-              <h2 style={{ margin: 0 }}>Projects</h2>
-            </div>
-            <a href="/projects" className="button secondary headerActionBtn" style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
-              <Icon name="code" size={16} /> Manage Projects
-            </a>
+            {/* Projects Section */}
+            <section className="card publicSection">
+              <div className="sectionHeaderWithAction" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
+                <div>
+                  <span className="eyebrow">PORTFOLIO</span>
+                  <h2 style={{ margin: 0 }}>Projects</h2>
+                </div>
+                <a href="/projects" className="button secondary headerActionBtn" style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
+                  <Icon name="code" size={16} /> Manage Projects
+                </a>
+              </div>
+
+              {projectsLoading ? (
+                <p className="muted small">Loading projects...</p>
+              ) : projectsError ? (
+                <p className="danger small">Failed to load projects: {projectsError}</p>
+              ) : !projects.length ? (
+                <div className="emptyStateSmall" style={{ textAlign: "center", padding: "20px 0" }}>
+                  <p className="muted small" style={{ margin: "0 0 10px 0" }}>No projects highlighted yet.</p>
+                  <a href="/projects" className="textLink small">Add your first project</a>
+                </div>
+              ) : (
+                <div className="projectsGrid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(240px, 1fr))", gap: "16px", marginTop: "12px" }}>
+                  {projects.map(p => (
+                    <article className="projectCard" key={p._id} style={{ display: "flex", flexDirection: "column", gap: "10px", padding: "16px", border: "1px solid #edf0f5", borderRadius: "8px", background: "#fcfdff" }}>
+                      {p.image && <img src={p.image} alt={p.title} style={{ width: "100%", height: "140px", objectFit: "cover", borderRadius: "6px" }} />}
+                      <h3 style={{ margin: 0 }}><a href={`/projects/${p._id}`} className="textLink">{p.title}</a></h3>
+                      <p className="muted small" style={{ margin: 0 }}>{p.description.length > 120 ? p.description.substring(0, 120) + "..." : p.description}</p>
+                      <div className="skills" style={{ display: "flex", flexWrap: "wrap", gap: "6px", margin: "4px 0" }}>
+                        {p.technologies?.slice(0, 4).map(t => <span className="tag" key={t} style={{ fontSize: "10px", padding: "2px 8px", background: "#f1f3f9", borderRadius: "4px" }}>{t}</span>)}
+                      </div>
+                      <div className="projectCardFooter" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "auto", borderTop: "1px solid #f1f3f9", paddingTop: "8px", fontSize: "12px", color: "#6b7280" }}>
+                        <div style={{ display: "flex", gap: "12px" }}>
+                          <span><Icon name="heart" size={14} style={{ verticalAlign: "middle", marginRight: "4px" }} />{p.likes?.length || 0}</span>
+                          <span><Icon name="comment" size={14} style={{ verticalAlign: "middle", marginRight: "4px" }} />{p.comments?.length || 0}</span>
+                        </div>
+                        <div style={{ display: "flex", gap: "10px" }}>
+                          {p.githubUrl && <a href={p.githubUrl} target="_blank" rel="noreferrer" className="textLink small">GitHub</a>}
+                          {p.liveUrl && <a href={p.liveUrl} target="_blank" rel="noreferrer" className="textLink small">Live Demo</a>}
+                        </div>
+                      </div>
+                    </article>
+                  ))}
+                </div>
+              )}
+            </section>
+
+            <RecommendationSection userId={profile._id} isOwnProfile={true} />
           </div>
 
-          {projectsLoading ? (
-            <p className="muted small">Loading projects...</p>
-          ) : projectsError ? (
-            <p className="danger small">Failed to load projects: {projectsError}</p>
-          ) : !projects.length ? (
-            <div className="emptyStateSmall" style={{ textAlign: "center", padding: "20px 0" }}>
-              <p className="muted small" style={{ margin: "0 0 10px 0" }}>No projects highlighted yet.</p>
-              <a href="/projects" className="textLink small">Add your first project</a>
-            </div>
-          ) : (
-            <div className="projectsGrid" style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))", gap: "16px", marginTop: "12px" }}>
-              {projects.map(p => (
-                <article className="projectCard" key={p._id} style={{ display: "flex", flexDirection: "column", gap: "10px", padding: "16px", border: "1px solid #edf0f5", borderRadius: "8px", background: "#fcfdff" }}>
-                  {p.image && <img src={p.image} alt={p.title} style={{ width: "100%", height: "140px", objectFit: "cover", borderRadius: "6px" }} />}
-                  <h3 style={{ margin: 0 }}><a href={`/projects/${p._id}`} className="textLink">{p.title}</a></h3>
-                  <p className="muted small" style={{ margin: 0 }}>{p.description.length > 120 ? p.description.substring(0, 120) + "..." : p.description}</p>
-                  <div className="skills" style={{ display: "flex", flexWrap: "wrap", gap: "6px", margin: "4px 0" }}>
-                    {p.technologies?.slice(0, 4).map(t => <span className="tag" key={t} style={{ fontSize: "10px", padding: "2px 8px", background: "#f1f3f9", borderRadius: "4px" }}>{t}</span>)}
-                  </div>
-                  <div className="projectCardFooter" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginTop: "auto", borderTop: "1px solid #f1f3f9", paddingTop: "8px", fontSize: "12px", color: "#6b7280" }}>
-                    <div style={{ display: "flex", gap: "12px" }}>
-                      <span><Icon name="heart" size={14} style={{ verticalAlign: "middle", marginRight: "4px" }} />{p.likes?.length || 0}</span>
-                      <span><Icon name="comment" size={14} style={{ verticalAlign: "middle", marginRight: "4px" }} />{p.comments?.length || 0}</span>
-                    </div>
-                    <div style={{ display: "flex", gap: "10px" }}>
-                      {p.githubUrl && <a href={p.githubUrl} target="_blank" rel="noreferrer" className="textLink small">GitHub</a>}
-                      {p.liveUrl && <a href={p.liveUrl} target="_blank" rel="noreferrer" className="textLink small">Live Demo</a>}
-                    </div>
-                  </div>
-                </article>
-              ))}
-            </div>
-          )}
-        </section>
+          <div className="profileSideCol">
+            <SkillsExpertise userId={profile._id} isOwnProfile={true} isConnected={false} />
+            <CertificationSection userId={profile._id} isOwnProfile={true} />
+            <AchievementSection userId={profile._id} isOwnProfile={true} />
+            <LanguageSection userId={profile._id} isOwnProfile={true} />
 
-        <form className="card editProfile professionalForm" onSubmit={save}>
-          <h2>Edit your profile</h2>
-          <div className="imageFields">
-            <label>
-              Profile photo
-              <input type="file" accept="image/*" onChange={e => changeImage(e, "avatar")} />
-            </label>
-            <label>
-              Cover image
-              <input type="file" accept="image/*" onChange={e => changeImage(e, "coverImage")} />
-            </label>
+            <form className="card editProfile professionalForm" onSubmit={save}>
+              <h2>Edit your profile</h2>
+              <div className="imageFields">
+                <label>
+                  Profile photo
+                  <input type="file" accept="image/*" onChange={e => changeImage(e, "avatar")} style={{ display: "block", marginTop: "4px" }} />
+                </label>
+                <label>
+                  Cover image
+                  <input type="file" accept="image/*" onChange={e => changeImage(e, "coverImage")} style={{ display: "block", marginTop: "4px" }} />
+                </label>
+              </div>
+              <label style={{ display: "block", marginTop: "12px" }}>
+                Headline
+                <input value={form.headline || ""} onChange={e => setForm({ ...form, headline: e.target.value })} style={{ marginTop: "4px" }} />
+              </label>
+              <label style={{ display: "block", marginTop: "12px" }}>
+                About
+                <textarea value={form.bio || ""} onChange={e => setForm({ ...form, bio: e.target.value })} style={{ marginTop: "4px" }} />
+              </label>
+              <label style={{ display: "block", marginTop: "12px" }}>
+                Skills
+                <input value={form.skills} onChange={e => setForm({ ...form, skills: e.target.value })} style={{ marginTop: "4px" }} />
+              </label>
+              <section className="formSection" style={{ marginTop: "16px" }}>
+                <h3>Social links</h3>
+                <div className="socialGrid" style={{ display: "grid", gap: "8px", marginTop: "4px" }}>
+                  {["linkedin", "github", "portfolio"].map(k => (
+                    <input
+                      key={k}
+                      placeholder={`${k} URL`}
+                      value={form.socialLinks[k] || ""}
+                      onChange={e => setForm({ ...form, socialLinks: { ...form.socialLinks, [k]: e.target.value } })}
+                    />
+                  ))}
+                </div>
+              </section>
+              <button className="primary" disabled={saving} style={{ width: "100%", marginTop: "16px" }}>
+                {saving ? "Saving…" : <><Icon name="sparkles" size={17} />Save profile</>}
+              </button>
+            </form>
           </div>
-          <label>
-            Headline
-            <input value={form.headline || ""} onChange={e => setForm({ ...form, headline: e.target.value })} />
-          </label>
-          <label>
-            About
-            <textarea value={form.bio || ""} onChange={e => setForm({ ...form, bio: e.target.value })} />
-          </label>
-          <label>
-            Skills
-            <input value={form.skills} onChange={e => setForm({ ...form, skills: e.target.value })} />
-          </label>
-          <section className="formSection">
-            <h3>Social links</h3>
-            <div className="socialGrid">
-              {["linkedin", "github", "portfolio"].map(k => (
-                <input
-                  key={k}
-                  placeholder={`${k} URL`}
-                  value={form.socialLinks[k] || ""}
-                  onChange={e => setForm({ ...form, socialLinks: { ...form.socialLinks, [k]: e.target.value } })}
-                />
-              ))}
-            </div>
-          </section>
-          <button className="primary" disabled={saving}>
-            {saving ? "Saving…" : <><Icon name="sparkles" size={17} />Save profile</>}
-          </button>
-        </form>
+        </div>
       </div>
       <Toast message={notice?.message} kind={notice?.kind} onClose={() => setNotice(null)} />
     </>

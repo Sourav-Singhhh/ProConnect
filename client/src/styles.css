@@ -1062,3 +1062,520 @@
   border-radius: 4px !important;
   min-height: auto !important;
 }
+
+/* ==========================================================================
+   PROCONNECT SPRINT 1 — Unified Design System & Spacing Overrides
+   ========================================================================== */
+
+:root {
+  /* Unified spacing variables */
+  --space-xxs: 4px;
+  --space-xs: 8px;
+  --space-sm: 12px;
+  --space-md: 16px;
+  --space-lg: 20px;
+  --space-xl: 24px;
+  --space-xxl: 32px;
+
+  /* Unified border radii */
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-xxl: 20px;
+
+  /* Standard color palette */
+  --color-primary: #2454d8;
+  --color-primary-hover: #1e46b8;
+  --color-primary-light: #edf2ff;
+  --color-text-dark: #172033;
+  --color-text-muted: #667085;
+  --color-border-grey: #dce3ed;
+  --color-bg-light: #f6f8fb;
+  --color-bg-card: #ffffff;
+
+  /* Focus ring outline */
+  --focus-ring: 0 0 0 3px rgba(36, 84, 216, 0.4);
+
+  /* Unified shadows */
+  --shadow-standard: 0 7px 24px rgba(23, 32, 51, 0.045);
+  --shadow-hover: 0 12px 30px rgba(23, 32, 51, 0.08);
+}
+
+/* 1. Global Spacing & Cards Alignment */
+.card,
+.miniProfile,
+.sideCard,
+.post,
+.editProfile,
+.profileHero,
+.publicSection,
+.completionCard {
+  border-radius: var(--radius-xl) !important;
+  padding: var(--space-xl) !important;
+  box-shadow: var(--shadow-standard) !important;
+  border: 1px solid var(--color-border-grey) !important;
+  background: var(--color-bg-card) !important;
+  margin-bottom: var(--space-xl) !important;
+}
+
+/* Identical Padding, Radius, Title Spacing, Shadow for ALL profile sections */
+.profileHeroContent,
+.publicSections .publicSection,
+.editProfile {
+  padding: var(--space-xl) !important;
+}
+
+.profilePage, .feedLayout {
+  gap: var(--space-xl) !important;
+}
+
+/* Normalize Section Headings & Spacing */
+h1, h2, h3 {
+  font-family: "Plus Jakarta Sans", sans-serif;
+  color: var(--color-text-dark);
+}
+
+.sectionHead h1,
+.profileHero h1,
+.authCard h1 {
+  font-size: 24px !important;
+  letter-spacing: -0.5px !important;
+  margin-bottom: var(--space-md) !important;
+}
+
+/* Identical title spacing across profile modules */
+.profilePage h2,
+.publicSection h2,
+.formSection h3 {
+  font-size: 18px !important;
+  font-weight: 700 !important;
+  margin-top: 0 !important;
+  margin-bottom: var(--space-md) !important;
+}
+
+/* 2. Unified Button & Input Styling */
+button.primary,
+button.secondary,
+.button.primary,
+.button.secondary,
+.postActions button,
+.socialButton {
+  border-radius: var(--radius-sm) !important;
+  padding: 10px var(--space-md) !important;
+  font-size: 13px !important;
+  font-weight: 700 !important;
+  transition: all 0.2s ease-in-out !important;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xs);
+}
+
+button.primary, .button.primary {
+  background: var(--color-primary) !important;
+  color: #ffffff !important;
+}
+
+button.primary:hover:not(:disabled), .button.primary:hover:not(:disabled) {
+  background: var(--color-primary-hover) !important;
+  transform: translateY(-1px) !important;
+  box-shadow: var(--shadow-hover) !important;
+}
+
+button.secondary, .button.secondary {
+  background: var(--color-primary-light) !important;
+  color: var(--color-primary) !important;
+}
+
+button.secondary:hover:not(:disabled), .button.secondary:hover:not(:disabled) {
+  background: #dbe4ff !important;
+  transform: translateY(-1px) !important;
+}
+
+input, textarea, select {
+  width: 100%;
+  border: 1px solid var(--color-border-grey) !important;
+  border-radius: var(--radius-sm) !important;
+  padding: 10px var(--space-md) !important;
+  font-size: 14px !important;
+  background: var(--color-bg-card) !important;
+  color: var(--color-text-dark) !important;
+  transition: border-color 0.2s, box-shadow 0.2s;
+}
+
+/* 3. Accessibility Focus States & visible Keyboard outlines */
+input:focus,
+textarea:focus,
+select:focus,
+.networkSearch:focus-within,
+.sidebarSearch:focus-within {
+  border-color: var(--color-primary) !important;
+  box-shadow: var(--focus-ring) !important;
+  outline: none !important;
+}
+
+/* Keyboard-only focus visible ring */
+a:focus-visible,
+button:focus-visible,
+select:focus-visible,
+input[type="checkbox"]:focus-visible {
+  outline: 2px solid var(--color-primary) !important;
+  outline-offset: 2px !important;
+  box-shadow: var(--focus-ring) !important;
+}
+
+/* 4. Accessibility Overlay / Modal styling overrides */
+.modalOverlay {
+  backdrop-filter: blur(8px);
+}
+
+.modalContent {
+  border-radius: var(--radius-xl) !important;
+  padding: var(--space-xl) !important;
+  box-shadow: var(--shadow-lg) !important;
+}
+
+/* 5. Responsive Page Adjustments */
+
+/* Network grid wrapping and spacing */
+@media (max-width: 900px) {
+  .peopleGrid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: var(--space-md) !important;
+  }
+}
+
+@media (max-width: 600px) {
+  .peopleGrid {
+    grid-template-columns: 1fr !important;
+    gap: var(--space-md) !important;
+  }
+
+  .networkTabs {
+    display: flex;
+    gap: var(--space-xs);
+    overflow-x: auto;
+    padding-bottom: var(--space-xs);
+    scrollbar-width: none; /* Hide scrollbars */
+  }
+
+  .networkTabs::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/* Messaging list layout and pane responsive fixes */
+@media (max-width: 790px) {
+  .messagesLayout {
+    grid-template-columns: 1fr !important;
+    height: calc(100vh - 120px) !important;
+  }
+
+  /* Hide details pane conditionally if list is active, or use flex layouts */
+  .messagesSidebar {
+    display: flex !important;
+  }
+
+  /* Standardize padding across viewports */
+  .page {
+    margin: var(--space-md) auto var(--space-xxl) !important;
+    padding: 0 var(--space-md) !important;
+  }
+}
+
+/* Jobs Page search uploader wrapping */
+@media (max-width: 640px) {
+  .socialGrid, .socialButtons {
+    grid-template-columns: 1fr !important;
+    width: 100%;
+  }
+
+  .socialButton {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+/* 6. Timeline Badges Consistency */
+.cardBadge, .workBadge {
+  border-radius: var(--radius-sm) !important;
+  width: 40px !important;
+  height: 40px !important;
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+}
+
+.skills span {
+  background: var(--color-primary-light) !important;
+  color: var(--color-primary) !important;
+  border-radius: 99px !important;
+  padding: 6px var(--space-md) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+}
+
+/* Post Action buttons hover states */
+.postActions button {
+  transition: background 0.2s !important;
+}
+.postActions button:hover {
+  background: var(--color-bg-light) !important;
+}
+.postActions button.liked {
+  color: var(--color-primary) !important;
+}
+
+/* ==========================================================================
+   PROCONNECT SPRINT 1 REVISION — Profile Layout Redesign & SaaS Aesthetics
+   ========================================================================== */
+
+/* 1. Profile Page Grid Layout */
+.profileGrid {
+  display: grid;
+  grid-template-columns: 2fr 1fr;
+  gap: var(--space-xl);
+  align-items: start;
+  width: 100%;
+}
+
+.profileMainCol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+  min-width: 0;
+}
+
+.profileSideCol {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+  min-width: 0;
+}
+
+.publicProfile {
+  max-width: 1140px !important;
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+}
+
+.profilePage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xl);
+}
+
+/* 2. Profile Cover Image & Left-aligned Hero Content */
+.profileCover {
+  height: 220px !important; /* Premium taller cover layout */
+  background: linear-gradient(135deg, #1e3a8a, #3b82f6) !important;
+  border-radius: var(--radius-xl) var(--radius-xl) 0 0 !important;
+  width: 100%;
+}
+
+.profileAvatar {
+  margin: -60px 0 0 var(--space-xl) !important;
+  border: 4px solid var(--color-bg-card) !important;
+  background: var(--color-bg-card) !important;
+  align-self: flex-start !important;
+  z-index: 2;
+}
+
+.profileHeroContent {
+  padding: var(--space-lg) var(--space-xl) var(--space-xl) !important;
+  text-align: left !important;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxs);
+}
+
+.profileHeroContent h1 {
+  font-size: 26px !important;
+  font-weight: 800 !important;
+  letter-spacing: -0.5px !important;
+  margin: 0 !important;
+}
+
+.profileHeadline {
+  font-size: 16px !important;
+  color: var(--color-text-dark) !important;
+  font-weight: 500 !important;
+  margin: 0 !important;
+}
+
+.profileHeroContent .muted {
+  font-size: 13px !important;
+  color: var(--color-text-muted) !important;
+  margin-top: var(--space-xxs) !important;
+}
+
+/* 3. Premium Recommendation Card Redesign */
+.recCard {
+  background: #fbfcfe !important;
+  border: 1px solid #edf2f9 !important;
+  border-radius: var(--radius-lg) !important;
+  padding: var(--space-lg) !important;
+  box-shadow: none !important;
+  transition: border-color 0.2s ease;
+}
+
+.recCard:hover {
+  border-color: #cbdcfd !important;
+}
+
+.rec-author-headline {
+  margin: 2px 0 6px 0 !important;
+  font-size: 13px !important;
+  color: var(--color-text-muted) !important;
+  line-height: 1.4 !important;
+}
+
+.rec-badge {
+  background: var(--color-primary-light) !important;
+  color: var(--color-primary) !important;
+  font-size: 10px !important;
+  font-weight: 700 !important;
+  text-transform: uppercase !important;
+  padding: 3px 8px !important;
+  border-radius: 6px !important;
+  display: inline-block !important;
+  letter-spacing: 0.5px !important;
+  margin-right: 8px !important;
+}
+
+.rec-meta-text {
+  font-size: 11px !important;
+  color: #94a3b8 !important;
+  display: inline-block !important;
+}
+
+.rec-body-text {
+  margin: var(--space-md) 0 0 0 !important;
+  font-size: 14px !important;
+  line-height: 1.6 !important;
+  color: #334155 !important;
+  white-space: pre-line !important;
+  font-style: italic !important;
+  border-left: 3px solid #e2e8f9 !important;
+  padding-left: var(--space-md) !important;
+}
+
+/* 4. Projects Portfolio Grid Cleanups */
+.projectsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)) !important;
+  gap: var(--space-md) !important;
+  margin-top: var(--space-md) !important;
+}
+
+.projectCard {
+  border-radius: var(--radius-lg) !important;
+  border: 1px solid #edf0f5 !important;
+  padding: var(--space-md) !important;
+  box-shadow: none !important;
+  transition: transform 0.2s ease, border-color 0.2s ease !important;
+}
+
+.projectCard:hover {
+  transform: translateY(-2px) !important;
+  border-color: #cbdcfd !important;
+}
+
+/* 5. Minimalistic Compact Empty States */
+.empty, .emptyStateSmall {
+  min-height: 120px !important;
+  padding: var(--space-xl) !important;
+  border: 1px dashed var(--color-border-grey) !important;
+  border-radius: var(--radius-lg) !important;
+  background: var(--color-bg-light) !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: var(--space-xs) !important;
+  box-shadow: none !important;
+}
+
+.empty h3 {
+  font-size: 15px !important;
+  font-weight: 700 !important;
+  margin: 0 !important;
+}
+
+.empty p, .emptyStateSmall p {
+  font-size: 13px !important;
+  color: var(--color-text-muted) !important;
+  margin: 0 !important;
+}
+
+/* 6. Edit Profile Form Enhancements */
+.editProfile {
+  display: flex !important;
+  flex-direction: column !important;
+  gap: var(--space-md) !important;
+}
+
+.editProfile label {
+  font-weight: 700 !important;
+  font-size: 13px !important;
+  color: #344054 !important;
+  display: flex !important;
+  flex-direction: column !important;
+  gap: 4px !important;
+}
+
+.imageFields {
+  display: grid !important;
+  grid-template-columns: 1fr 1fr !important;
+  gap: var(--space-md) !important;
+}
+
+.imageFields label input {
+  padding: 6px !important;
+  border: 1px dashed var(--color-border-grey) !important;
+  border-radius: var(--radius-sm) !important;
+  cursor: pointer !important;
+}
+
+/* Responsive Overrides for Profiles */
+@media (max-width: 1024px) {
+  .profileGrid {
+    grid-template-columns: 1.8fr 1.2fr !important;
+    gap: var(--space-md) !important;
+  }
+}
+
+@media (max-width: 790px) {
+  .profileGrid {
+    grid-template-columns: 1fr !important;
+    gap: var(--space-md) !important;
+  }
+}
+
+@media (max-width: 600px) {
+  .profileCover {
+    height: 140px !important;
+  }
+  .profileAvatar {
+    margin: -44px auto 0 !important;
+    align-self: center !important;
+  }
+  .profileHeroContent {
+    text-align: center !important;
+    padding: var(--space-md) !important;
+  }
+  .profileStats {
+    grid-template-columns: repeat(2, 1fr) !important;
+  }
+  .profileStats div:nth-child(even),
+  .profileStatLink {
+    border-left: 1px solid var(--color-border-grey) !important;
+  }
+  .profileStats div:nth-child(3),
+  .profileStatLink {
+    border-top: 1px solid var(--color-border-grey) !important;
+  }
+}
