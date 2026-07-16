@@ -5,6 +5,7 @@ const User = require("../models/User");
 const Experience = require("../models/Experience");
 const Education = require("../models/Education");
 const Certification = require("../models/Certification");
+const Achievement = require("../models/Achievement");
 
 const router = express.Router();
 
@@ -881,6 +882,268 @@ router.get("/certifications/:userId", verifyToken, async (req, res) => {
         res.json({ certifications });
     } catch (error) {
         console.error("Fetch certifications error:", error);
+        res.status(500).json({
+            error: "SERVER_ERROR",
+            message: "Server error"
+        });
+    }
+});
+
+// -------------------------------------------------------------
+// ACHIEVEMENT ENDPOINTS
+// -------------------------------------------------------------
+
+// POST /api/profile/achievement
+router.post("/achievement", verifyToken, async (req, res) => {
+    try {
+        const { title, issuer, achievementType, issueMonth, description, credentialUrl } = req.body;
+
+        if (!title || !title.trim() || !issuer || !issuer.trim() || !achievementType || !issueMonth) {
+            return res.status(400).json({
+                error: "ACHIEVEMENT_REQUIRED_FIELD",
+                message: "Required fields are missing."
+            });
+        }
+
+        const validTypes = ["award", "honor", "competition", "hackathon", "scholarship", "recognition", "publication", "other"];
+        if (!validTypes.includes(achievementType)) {
+            return res.status(400).json({
+                error: "ACHIEVEMENT_INVALID_TYPE",
+                message: "Invalid achievement type value."
+            });
+        }
+
+        const parsedDate = parseMonthStringToDate(issueMonth);
+        if (!parsedDate) {
+            return res.status(400).json({
+                error: "ACHIEVEMENT_INVALID_ISSUE_MONTH",
+                message: "Invalid issue month format."
+            });
+        }
+
+        const now = new Date();
+        const currentYear = now.getUTCFullYear();
+        const currentMonth = now.getUTCMonth();
+        const parsedYear = parsedDate.getUTCFullYear();
+        const parsedMonth = parsedDate.getUTCMonth();
+        if (parsedYear > currentYear || (parsedYear === currentYear && parsedMonth > currentMonth)) {
+            return res.status(400).json({
+                error: "ACHIEVEMENT_FUTURE_ISSUE_MONTH",
+                message: "Issue month cannot be in the future."
+            });
+        }
+
+        let trimmedUrl = "";
+        if (credentialUrl) {
+            trimmedUrl = credentialUrl.trim();
+            if (trimmedUrl !== "") {
+                try {
+                    const parsedUrl = new URL(trimmedUrl);
+                    if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
+                        return res.status(400).json({
+                            error: "ACHIEVEMENT_INVALID_URL",
+                            message: "Invalid credential URL."
+                        });
+                    }
+                } catch (e) {
+                    return res.status(400).json({
+                        error: "ACHIEVEMENT_INVALID_URL",
+                        message: "Invalid credential URL."
+                    });
+                }
+            }
+        }
+
+        const newAchievement = await Achievement.create({
+            user: req.userId,
+            title: title.trim(),
+            issuer: issuer.trim(),
+            achievementType,
+            issueDate: parsedDate,
+            description: description ? description.trim() : "",
+            credentialUrl: trimmedUrl
+        });
+
+        res.status(201).json(newAchievement);
+    } catch (error) {
+        console.error("Create achievement error:", error);
+        res.status(500).json({
+            error: "SERVER_ERROR",
+            message: "Server error"
+        });
+    }
+});
+
+// PATCH /api/profile/achievement/:achievementId
+router.patch("/achievement/:achievementId", verifyToken, async (req, res) => {
+    try {
+        const { achievementId } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(achievementId)) {
+            return res.status(400).json({
+                error: "INVALID_ACHIEVEMENT_ID",
+                message: "Invalid achievement ID format."
+            });
+        }
+
+        const { title, issuer, achievementType, issueMonth, description, credentialUrl } = req.body;
+        const updatePayload = {};
+
+        if (title !== undefined) {
+            if (!title || !title.trim()) {
+                return res.status(400).json({
+                    error: "ACHIEVEMENT_REQUIRED_FIELD",
+                    message: "Required fields are missing."
+                });
+            }
+            updatePayload.title = title.trim();
+        }
+
+        if (issuer !== undefined) {
+            if (!issuer || !issuer.trim()) {
+                return res.status(400).json({
+                    error: "ACHIEVEMENT_REQUIRED_FIELD",
+                    message: "Required fields are missing."
+                });
+            }
+            updatePayload.issuer = issuer.trim();
+        }
+
+        if (achievementType !== undefined) {
+            const validTypes = ["award", "honor", "competition", "hackathon", "scholarship", "recognition", "publication", "other"];
+            if (!validTypes.includes(achievementType)) {
+                return res.status(400).json({
+                    error: "ACHIEVEMENT_INVALID_TYPE",
+                    message: "Invalid achievement type value."
+                });
+            }
+            updatePayload.achievementType = achievementType;
+        }
+
+        if (issueMonth !== undefined) {
+            const parsedDate = parseMonthStringToDate(issueMonth);
+            if (!parsedDate) {
+                return res.status(400).json({
+                    error: "ACHIEVEMENT_INVALID_ISSUE_MONTH",
+                    message: "Invalid issue month format."
+                });
+            }
+
+            const now = new Date();
+            const currentYear = now.getUTCFullYear();
+            const currentMonth = now.getUTCMonth();
+            const parsedYear = parsedDate.getUTCFullYear();
+            const parsedMonth = parsedDate.getUTCMonth();
+            if (parsedYear > currentYear || (parsedYear === currentYear && parsedMonth > currentMonth)) {
+                return res.status(400).json({
+                    error: "ACHIEVEMENT_FUTURE_ISSUE_MONTH",
+                    message: "Issue month cannot be in the future."
+                });
+            }
+            updatePayload.issueDate = parsedDate;
+        }
+
+        if (description !== undefined) {
+            updatePayload.description = description ? description.trim() : "";
+        }
+
+        if (credentialUrl !== undefined) {
+            const trimmedUrl = credentialUrl ? credentialUrl.trim() : "";
+            if (trimmedUrl === "") {
+                updatePayload.credentialUrl = "";
+            } else {
+                try {
+                    const parsedUrl = new URL(trimmedUrl);
+                    if (parsedUrl.protocol !== "http:" && parsedUrl.protocol !== "https:") {
+                        return res.status(400).json({
+                            error: "ACHIEVEMENT_INVALID_URL",
+                            message: "Invalid credential URL."
+                        });
+                    }
+                    updatePayload.credentialUrl = trimmedUrl;
+                } catch (e) {
+                    return res.status(400).json({
+                        error: "ACHIEVEMENT_INVALID_URL",
+                        message: "Invalid credential URL."
+                    });
+                }
+            }
+        }
+
+        const updated = await Achievement.findOneAndUpdate(
+            { _id: achievementId, user: req.userId },
+            { $set: updatePayload },
+            { new: true, runValidators: true }
+        );
+
+        if (!updated) {
+            return res.status(404).json({
+                error: "ACHIEVEMENT_NOT_FOUND",
+                message: "Achievement not found."
+            });
+        }
+
+        res.json(updated);
+    } catch (error) {
+        console.error("Update achievement error:", error);
+        res.status(500).json({
+            error: "SERVER_ERROR",
+            message: "Server error"
+        });
+    }
+});
+
+// DELETE /api/profile/achievement/:achievementId
+router.delete("/achievement/:achievementId", verifyToken, async (req, res) => {
+    try {
+        const { achievementId } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(achievementId)) {
+            return res.status(400).json({
+                error: "INVALID_ACHIEVEMENT_ID",
+                message: "Invalid achievement ID format."
+            });
+        }
+
+        const deleted = await Achievement.findOneAndDelete({ _id: achievementId, user: req.userId });
+        if (!deleted) {
+            return res.status(404).json({
+                error: "ACHIEVEMENT_NOT_FOUND",
+                message: "Achievement not found."
+            });
+        }
+
+        res.json({ message: "Achievement deleted successfully" });
+    } catch (error) {
+        console.error("Delete achievement error:", error);
+        res.status(500).json({
+            error: "SERVER_ERROR",
+            message: "Server error"
+        });
+    }
+});
+
+// GET /api/profile/achievements/:userId
+router.get("/achievements/:userId", verifyToken, async (req, res) => {
+    try {
+        const { userId } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(userId)) {
+            return res.status(400).json({
+                error: "INVALID_USER_ID",
+                message: "Invalid user ID format."
+            });
+        }
+
+        const user = await User.findById(userId);
+        if (!user) {
+            return res.status(404).json({
+                error: "USER_NOT_FOUND",
+                message: "User not found."
+            });
+        }
+
+        const achievements = await Achievement.find({ user: userId }).sort({ issueDate: -1, _id: 1 });
+        res.json({ achievements });
+    } catch (error) {
+        console.error("Fetch achievements error:", error);
         res.status(500).json({
             error: "SERVER_ERROR",
             message: "Server error"
