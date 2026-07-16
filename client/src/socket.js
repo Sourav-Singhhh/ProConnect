@@ -2,12 +2,15 @@ import { io } from "socket.io-client";
 
 let socket = null;
 
+// In production VITE_API_URL points to the Render backend (e.g. https://proconnect-api.onrender.com).
+// In development it is undefined so Socket.IO connects to localhost:5000 via the Vite proxy.
+const SOCKET_URL = import.meta.env.VITE_API_URL || "http://localhost:5000";
+
 export const getSocket = () => {
   if (!socket) {
     const token = localStorage.getItem("token");
     if (token) {
-      const socketUrl = window.location.hostname === "localhost" ? "http://localhost:5000" : window.location.origin;
-      socket = io(socketUrl, {
+      socket = io(SOCKET_URL, {
         auth: {
           token: token
         },
