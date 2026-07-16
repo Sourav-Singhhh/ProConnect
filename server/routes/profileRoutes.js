@@ -6,6 +6,7 @@ const Experience = require("../models/Experience");
 const Education = require("../models/Education");
 const Certification = require("../models/Certification");
 const Achievement = require("../models/Achievement");
+const UserLanguage = require("../models/UserLanguage");
 
 const router = express.Router();
 
@@ -19,6 +20,17 @@ function parseMonthStringToDate(monthStr) {
     const month = parseInt(match[2], 10);
     if (month < 1 || month > 12) return null;
     return new Date(Date.UTC(year, month - 1, 1, 0, 0, 0, 0));
+}
+
+// Helper to normalize language names
+function normalizeLanguageName(name) {
+    if (!name || typeof name !== "string") return null;
+    const clean = name.normalize("NFKC").trim().replace(/\s+/g, " ");
+    if (!clean) return null;
+    return {
+        displayName: clean,
+        normalizedName: clean.toLowerCase()
+    };
 }
 
 // -------------------------------------------------------------
@@ -1144,6 +1156,272 @@ router.get("/achievements/:userId", verifyToken, async (req, res) => {
         res.json({ achievements });
     } catch (error) {
         console.error("Fetch achievements error:", error);
+        res.status(500).json({
+            error: "SERVER_ERROR",
+            message: "Server error"
+        });
+    }
+});
+
+// -------------------------------------------------------------
+// USER LANGUAGE ENDPOINTS
+// -------------------------------------------------------------
+
+// POST /api/profile/language
+router.post("/language", verifyToken, async (req, res) => {
+    try {
+        const { name, proficiency } = req.body;
+
+        if (!name || !name.trim() || !proficiency) {
+            return res.status(400).json({
+                error: "USER_LANGUAGE_REQUIRED_FIELD",
+                message: "Required fields are missing."
+            });
+        }
+
+        const validProficiencies = ["native_bilingual", "full_professional", "professional_working", "limited_working", "elementary"];
+        if (!validProficiencies.includes(proficiency)) {
+            return res.status(400).json({
+                error: "USER_LANGUAGE_INVALID_PROFICIENCY",
+                message: "Invalid language proficiency."
+            });
+        }
+
+        const norm = normalizeLanguageName(name);
+        if (!norm) {
+            return res.status(400).json({
+                error: "USER_LANGUAGE_INVALID_NAME",
+                message: "Invalid language name."
+            });
+        }
+
+        if (norm.displayName.length > 100) {
+            return res.status(400).json({
+                error: "USER_LANGUAGE_INVALID_NAME",
+                message: "Language name too long."
+            });
+        }
+
+        const existing = await UserLanguage.findOne({ user: req.userId, normalizedName: norm.normalizedName });
+        if (existing) {
+            return res.status(409).json({
+                error: "USER_LANGUAGE_DUPLICATE",
+                message: "This language is already added to your profile."
+            });
+        }
+
+        try {
+            const newLanguage = await UserLanguage.create({
+                user: req.userId,
+                displayName: norm.displayName,
+                normalizedName: norm.normalizedName,
+                proficiency
+            });
+            res.status(201).json(newLanguage);
+        } catch (error) {
+            if (error.code === 11000) {
+                return res.status(409).json({
+                    error: "USER_LANGUAGE_DUPLICATE",
+                    message: "This language is already added to your profile."
+                });
+            }
+            throw error;
+        }
+    } catch (error) {
+        console.error("Create language error:", error);
+        res.status(500).json({
+            error: "SERVER_ERROR",
+            message: "Server error"
+        });
+    }
+});
+
+// PATCH /api/profile/language/:languageId
+router.patch("/language/:languageId", verifyToken, async (req, res) => {
+    try {
+        const { languageId } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(languageId)) {
+            return res.status(400).json({
+                error: "INVALID_USER_LANGUAGE_ID",
+                message: "Invalid user language ID format."
+            });
+        }
+
+        const { name, proficiency } = req.body;
+        const updatePayload = {};
+
+        if (name !== undefined) {
+            if (!name || typeof name !== "string") {
+                return res.status(400).json({
+                    error: "USER_LANGUAGE_INVALID_NAME",
+                    message: "Invalid language name."
+                });
+            }
+            const norm = normalizeLanguageName(name);
+            if (!norm) {
+                return res.status(400).json({
+                    error: "USER_LANGUAGE_INVALID_NAME",
+                    message: "Invalid language name."
+                });
+            }
+            if (norm.displayName.length > 100) {
+                return res.status(400).json({
+                    error: "USER_LANGUAGE_INVALID_NAME",
+                    message: "Language name too long."
+                });
+            }
+            updatePayload.displayName = norm.displayName;
+            updatePayload.normalizedName = norm.normalizedName;
+        }
+
+        if (proficiency !== undefined) {
+            if (typeof proficiency !== "string") {
+                return res.status(400).json({
+                    error: "USER_LANGUAGE_INVALID_PROFICIENCY",
+                    message: "Invalid language proficiency."
+                });
+            }
+            const validProficiencies = ["native_bilingual", "full_professional", "professional_working", "limited_working", "elementary"];
+            if (!validProficiencies.includes(proficiency)) {
+                return res.status(400).json({
+                    error: "USER_LANGUAGE_INVALID_PROFICIENCY",
+                    message: "Invalid language proficiency."
+                });
+            }
+            updatePayload.proficiency = proficiency;
+        }
+
+        // Pre-read for rename duplicate checks and IDOR ownership check
+        const currentDoc = await UserLanguage.findOne({ _id: languageId, user: req.userId });
+        if (!currentDoc) {
+            return res.status(404).json({
+                error: "USER_LANGUAGE_NOT_FOUND",
+                message: "Language not found."
+            });
+        }
+
+        if (updatePayload.normalizedName !== undefined && updatePayload.normalizedName !== currentDoc.normalizedName) {
+            const existing = await UserLanguage.findOne({
+                user: req.userId,
+                normalizedName: updatePayload.normalizedName,
+                _id: { $ne: languageId }
+            });
+            if (existing) {
+                return res.status(409).json({
+                    error: "USER_LANGUAGE_DUPLICATE",
+                    message: "This language is already added to your profile."
+                });
+            }
+        }
+
+        try {
+            const updated = await UserLanguage.findOneAndUpdate(
+                { _id: languageId, user: req.userId },
+                { $set: updatePayload },
+                { new: true, runValidators: true }
+            );
+            res.json(updated);
+        } catch (error) {
+            if (error.code === 11000) {
+                return res.status(409).json({
+                    error: "USER_LANGUAGE_DUPLICATE",
+                    message: "This language is already added to your profile."
+                });
+            }
+            throw error;
+        }
+    } catch (error) {
+        console.error("Update language error:", error);
+        res.status(500).json({
+            error: "SERVER_ERROR",
+            message: "Server error"
+        });
+    }
+});
+
+// DELETE /api/profile/language/:languageId
+router.delete("/language/:languageId", verifyToken, async (req, res) => {
+    try {
+        const { languageId } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(languageId)) {
+            return res.status(400).json({
+                error: "INVALID_USER_LANGUAGE_ID",
+                message: "Invalid user language ID format."
+            });
+        }
+
+        const deleted = await UserLanguage.findOneAndDelete({ _id: languageId, user: req.userId });
+        if (!deleted) {
+            return res.status(404).json({
+                error: "USER_LANGUAGE_NOT_FOUND",
+                message: "Language not found."
+            });
+        }
+
+        res.json({ message: "Language deleted successfully" });
+    } catch (error) {
+        console.error("Delete language error:", error);
+        res.status(500).json({
+            error: "SERVER_ERROR",
+            message: "Server error"
+        });
+    }
+});
+
+// GET /api/profile/languages/:userId
+router.get("/languages/:userId", verifyToken, async (req, res) => {
+    try {
+        const { userId } = req.params;
+        if (!mongoose.Types.ObjectId.isValid(userId)) {
+            return res.status(400).json({
+                error: "INVALID_USER_ID",
+                message: "Invalid user ID format."
+            });
+        }
+
+        const user = await User.findById(userId);
+        if (!user) {
+            return res.status(404).json({
+                error: "USER_NOT_FOUND",
+                message: "User not found."
+            });
+        }
+
+        const languages = await UserLanguage.find({ user: userId });
+
+        const rankMap = {
+            native_bilingual: 5,
+            full_professional: 4,
+            professional_working: 3,
+            limited_working: 2,
+            elementary: 1
+        };
+
+        languages.sort((a, b) => {
+            const rankA = rankMap[a.proficiency] || 0;
+            const rankB = rankMap[b.proficiency] || 0;
+            if (rankA !== rankB) return rankB - rankA;
+            if (a.normalizedName < b.normalizedName) return -1;
+            if (a.normalizedName > b.normalizedName) return 1;
+            const idA = String(a._id);
+            const idB = String(b._id);
+            if (idA < idB) return -1;
+            if (idA > idB) return 1;
+            return 0;
+        });
+
+        const responsePayload = languages.map(item => ({
+            _id: item._id,
+            user: item.user,
+            displayName: item.displayName,
+            proficiency: item.proficiency,
+            createdAt: item.createdAt,
+            updatedAt: item.updatedAt
+        }));
+
+        res.json({ languages: responsePayload });
+    } catch (error) {
+        console.error("Fetch languages error:", error);
         res.status(500).json({
             error: "SERVER_ERROR",
             message: "Server error"
