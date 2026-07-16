@@ -30,6 +30,12 @@ router.post("/register", registerLimiter, async (req, res) => {
         if (!name || !email || !password) {
             return res.status(400).json({ error: "BAD_REQUEST", message: "All fields are required" });
         }
+
+        // NoSQL injection guard: reject non-string inputs (e.g. {"$gt": ""})
+        if (typeof name !== "string" || typeof email !== "string" || typeof password !== "string") {
+            return res.status(400).json({ error: "BAD_REQUEST", message: "Invalid input types" });
+        }
+
         if (!email.includes("@")) {
             return res.status(400).json({ error: "BAD_REQUEST", message: "Write valid email address" });
         }
@@ -59,6 +65,11 @@ router.post("/login", loginLimiter, async (req, res) => {
 
         if (!email || !password) {
             return res.status(400).json({ error: "BAD_REQUEST", message: "Email and password are required" });
+        }
+
+        // NoSQL injection guard: reject non-string inputs (e.g. {"$gt": ""})
+        if (typeof email !== "string" || typeof password !== "string") {
+            return res.status(400).json({ error: "BAD_REQUEST", message: "Invalid input types" });
         }
 
         const user = await User.findOne({ email: email.toLowerCase() });
