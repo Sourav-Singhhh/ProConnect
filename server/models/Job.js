@@ -55,4 +55,10 @@ const jobSchema = new mongoose.Schema(
     { timestamps: true }
 );
 
+// Query optimization indexes
+// Supports: GET /api/jobs (job discovery with status filter, default "Open")
+jobSchema.index({ status: 1, createdAt: -1 });
+// Supports: GET /api/jobs/created (user's own job listings)
+jobSchema.index({ creator: 1, createdAt: -1 });
+
 module.exports = mongoose.model("Job", jobSchema);

@@ -49,4 +49,10 @@ const notificationSchema = new mongoose.Schema(
     { timestamps: true }
 );
 
+// Query optimization indexes
+// Supports: GET /api/notifications (notification feed sorted by createdAt desc)
+notificationSchema.index({ recipient: 1, createdAt: -1 });
+// Supports: GET /api/notifications/unread-count and PUT /mark-all-read
+notificationSchema.index({ recipient: 1, isRead: 1 });
+
 module.exports = mongoose.model("Notification", notificationSchema);

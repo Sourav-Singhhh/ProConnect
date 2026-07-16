@@ -31,4 +31,10 @@ const messageSchema = new mongoose.Schema(
     { timestamps: true }
 );
 
+// Query optimization indexes
+// Supports: GET /api/conversations/:id/messages (message history sorted by createdAt asc)
+messageSchema.index({ conversation: 1, createdAt: 1 });
+// Supports: GET /api/conversations/unread-count and PUT /:id/read (unread message queries)
+messageSchema.index({ recipient: 1, isRead: 1 });
+
 module.exports = mongoose.model("Message", messageSchema);
