@@ -4,8 +4,19 @@ const Post = require("../models/Post");
 const Project = require("../models/Project");
 const Job = require("../models/Job");
 const verifyToken = require("../middleware/authMiddleware");
+const rateLimiter = require("../middleware/rateLimiter");
 
 const router = express.Router();
+
+// Rate limit: 30 search requests per minute per IP.
+// Reuses existing sliding-window infrastructure; separate keyPrefix
+// so search quota is independent of auth / post / message limits.
+const searchLimiter = rateLimiter({
+    windowMs: 60 * 1000,
+    max: 30,
+    keyPrefix: "search",
+    message: "Too many search requests. Please wait a moment and try again."
+});
 
 // Helper to escape special regex characters safely
 function escapeRegex(text) {
@@ -14,7 +25,7 @@ function escapeRegex(text) {
 }
 
 // GET /api/search
-router.get("/", verifyToken, async (req, res) => {
+router.get("/", verifyToken, searchLimiter, async (req, res) => {
     try {
         const { q, type } = req.query;
         const trimmedQuery = q ? String(q).trim() : "";
