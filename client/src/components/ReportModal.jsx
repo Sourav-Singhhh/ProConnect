@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { api } from "../api";
 import Icon from "./Icon";
 
@@ -7,6 +7,22 @@ export default function ReportModal({ targetType, targetId, onClose, onSuccess }
   const [details, setDetails] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    const previousActiveElement = document.activeElement;
+    const handleKeyDown = (e) => {
+      if (e.key === "Escape") {
+        onClose();
+      }
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => {
+      window.removeEventListener("keydown", handleKeyDown);
+      if (previousActiveElement && typeof previousActiveElement.focus === "function") {
+        previousActiveElement.focus();
+      }
+    };
+  }, [onClose]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -42,16 +58,28 @@ export default function ReportModal({ targetType, targetId, onClose, onSuccess }
   ];
 
   return (
-    <div className="modalOverlay" style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(15, 23, 42, 0.6)", zIndex: 1000, display: "grid", placeItems: "center", padding: "16px" }}>
+    <div
+      className="modalOverlay"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="modal-title"
+      style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(15, 23, 42, 0.6)", zIndex: 1000, display: "grid", placeItems: "center", padding: "16px" }}
+    >
       <div className="card modalContent" style={{ width: "100%", maxWidth: "480px", padding: "24px", borderRadius: "16px", animation: "slideUp 0.2s ease-out" }}>
         
         {/* Header */}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
           <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
             <Icon name="flag" size={18} style={{ color: "#dc2626" }} />
-            <h3 style={{ margin: 0, fontSize: "18px" }}>Submit Report</h3>
+            <h3 id="modal-title" style={{ margin: 0, fontSize: "18px" }}>Submit Report</h3>
           </div>
-          <button onClick={onClose} style={{ border: 0, background: "transparent", fontSize: "20px", color: "#94a3b8", cursor: "pointer" }}>✕</button>
+          <button
+            onClick={onClose}
+            aria-label="Close dialog"
+            style={{ border: 0, background: "transparent", fontSize: "20px", color: "#94a3b8", cursor: "pointer" }}
+          >
+            ✕
+          </button>
         </div>
 
         {error && (
@@ -67,6 +95,7 @@ export default function ReportModal({ targetType, targetId, onClose, onSuccess }
             <select 
               value={reason} 
               onChange={(e) => setReason(e.target.value)}
+              autoFocus
               style={{ width: "100%", padding: "10px", borderRadius: "8px", border: "1px solid #cbd5e1", outline: "none", fontSize: "14px" }}
             >
               {REASONS.map(r => (

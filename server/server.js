@@ -3,7 +3,7 @@ const mongoose = require("mongoose");
 const http = require("http");
 const { Server } = require("socket.io");
 const jwt = require("jsonwebtoken");
-const { JWT_SECRET } = require("./config");
+const { JWT_SECRET, MONGODB_URI, PORT, CORS_ORIGIN } = require("./config");
 
 const authRoutes = require("./routes/authRoutes");
 const userRoutes = require("./routes/userRoutes");
@@ -27,7 +27,7 @@ const app = express();
 const server = http.createServer(app);
 const io = new Server(server, {
     cors: {
-        origin: "*",
+        origin: CORS_ORIGIN,
         methods: ["GET", "POST", "PUT", "DELETE"]
     }
 });
@@ -68,7 +68,7 @@ io.on("connection", (socket) => {
 });
 
 mongoose
-    .connect("mongodb://127.0.0.1:27017/proconnect")
+    .connect(MONGODB_URI)
     .then(() => console.log("MongoDB connected"))
     .catch((error) => console.log("MongoDB connection error:", error));
 
@@ -99,6 +99,6 @@ app.get("/", (req, res) => {
     res.send("ProConnect Server is Working");
 });
 
-server.listen(5000, () => {
-    console.log("Server is running on port 5000");
+server.listen(PORT, () => {
+    console.log(`Server is running on port ${PORT}`);
 });

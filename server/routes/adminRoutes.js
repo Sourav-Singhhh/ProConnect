@@ -2,6 +2,7 @@ const express = require("express");
 const mongoose = require("mongoose");
 const verifyToken = require("../middleware/authMiddleware");
 const requireAdmin = require("../middleware/requireAdmin");
+const validateObjectId = require("../middleware/validateObjectId");
 const User = require("../models/User");
 const Report = require("../models/Report");
 const AdminAuditLog = require("../models/AdminAuditLog");
@@ -151,7 +152,7 @@ router.get("/reports", verifyToken, requireAdmin, async (req, res) => {
 });
 
 // GET /api/admin/reports/:reportId - Get single report details
-router.get("/reports/:reportId", verifyToken, requireAdmin, async (req, res) => {
+router.get("/reports/:reportId", verifyToken, requireAdmin, validateObjectId("reportId"), async (req, res) => {
     try {
         const report = await Report.findById(req.params.reportId)
             .populate("reporter", "name email headline avatar")
@@ -175,7 +176,7 @@ router.get("/reports/:reportId", verifyToken, requireAdmin, async (req, res) => 
 });
 
 // PATCH /api/admin/reports/:reportId/status - Change status of a report (Audit-Intent Flow)
-router.patch("/reports/:reportId/status", verifyToken, requireAdmin, async (req, res) => {
+router.patch("/reports/:reportId/status", verifyToken, requireAdmin, validateObjectId("reportId"), async (req, res) => {
     try {
         const { status, resolutionNote } = req.body;
         const ALLOWED_STATUSES = ["reviewed", "dismissed", "actioned"];
@@ -248,7 +249,7 @@ router.patch("/reports/:reportId/status", verifyToken, requireAdmin, async (req,
 });
 
 // POST /api/admin/reports/:reportId/remove-content - Destruction moderation content removal (Ordered Flow)
-router.post("/reports/:reportId/remove-content", verifyToken, requireAdmin, async (req, res) => {
+router.post("/reports/:reportId/remove-content", verifyToken, requireAdmin, validateObjectId("reportId"), async (req, res) => {
     try {
         const { resolutionNote } = req.body;
         if (!resolutionNote || !resolutionNote.trim()) {
@@ -321,7 +322,7 @@ router.post("/reports/:reportId/remove-content", verifyToken, requireAdmin, asyn
 });
 
 // POST /api/admin/users/:userId/suspend - Suspend a user account (Compensating Rollback Flow)
-router.post("/users/:userId/suspend", verifyToken, requireAdmin, async (req, res) => {
+router.post("/users/:userId/suspend", verifyToken, requireAdmin, validateObjectId("userId"), async (req, res) => {
     try {
         const { reason } = req.body;
         if (!reason || !reason.trim()) {
@@ -404,7 +405,7 @@ router.post("/users/:userId/suspend", verifyToken, requireAdmin, async (req, res
 });
 
 // POST /api/admin/users/:userId/restore - Restore a suspended user account (Compensating Rollback Flow)
-router.post("/users/:userId/restore", verifyToken, requireAdmin, async (req, res) => {
+router.post("/users/:userId/restore", verifyToken, requireAdmin, validateObjectId("userId"), async (req, res) => {
     try {
         const user = await User.findById(req.params.userId);
         if (!user) {

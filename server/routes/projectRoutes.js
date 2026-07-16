@@ -3,6 +3,7 @@ const Project = require("../models/Project");
 const Notification = require("../models/Notification");
 const SavedItem = require("../models/SavedItem");
 const verifyToken = require("../middleware/authMiddleware");
+const validateObjectId = require("../middleware/validateObjectId");
 const AnalyticsEvent = require("../models/AnalyticsEvent");
 const analyticsService = require("../services/analyticsService");
 
@@ -42,7 +43,7 @@ function validateUrl(urlStr, fieldName) {
 }
 
 // GET /api/projects/user/:userId
-router.get("/user/:userId", verifyToken, async (req, res) => {
+router.get("/user/:userId", verifyToken, validateObjectId("userId"), async (req, res) => {
     try {
         const projects = await Project.find({ owner: req.params.userId })
             .populate("owner", "name headline avatar")
@@ -56,7 +57,7 @@ router.get("/user/:userId", verifyToken, async (req, res) => {
 });
 
 // GET /api/projects/:projectId
-router.get("/:projectId", verifyToken, async (req, res) => {
+router.get("/:projectId", verifyToken, validateObjectId("projectId"), async (req, res) => {
     try {
         const project = await Project.findById(req.params.projectId)
             .populate("owner", "name headline avatar")
@@ -131,7 +132,7 @@ router.post("/", verifyToken, async (req, res) => {
 });
 
 // PUT /api/projects/:projectId
-router.put("/:projectId", verifyToken, async (req, res) => {
+router.put("/:projectId", verifyToken, validateObjectId("projectId"), async (req, res) => {
     try {
         const project = await Project.findById(req.params.projectId);
         if (!project) {
@@ -196,7 +197,7 @@ router.put("/:projectId", verifyToken, async (req, res) => {
 });
 
 // DELETE /api/projects/:projectId
-router.delete("/:projectId", verifyToken, async (req, res) => {
+router.delete("/:projectId", verifyToken, validateObjectId("projectId"), async (req, res) => {
     try {
         const project = await Project.findById(req.params.projectId);
         if (!project) {
@@ -228,7 +229,7 @@ router.delete("/:projectId", verifyToken, async (req, res) => {
 });
 
 // PUT /api/projects/:projectId/like
-router.put("/:projectId/like", verifyToken, async (req, res) => {
+router.put("/:projectId/like", verifyToken, validateObjectId("projectId"), async (req, res) => {
     try {
         const project = await Project.findById(req.params.projectId);
         if (!project) {
@@ -262,7 +263,7 @@ router.put("/:projectId/like", verifyToken, async (req, res) => {
 });
 
 // POST /api/projects/:projectId/comments
-router.post("/:projectId/comments", verifyToken, async (req, res) => {
+router.post("/:projectId/comments", verifyToken, validateObjectId("projectId"), async (req, res) => {
     try {
         const { text } = req.body;
         if (!text || !text.trim()) {
@@ -302,7 +303,7 @@ router.post("/:projectId/comments", verifyToken, async (req, res) => {
 });
 
 // DELETE /api/projects/:projectId/comments/:commentId
-router.delete("/:projectId/comments/:commentId", verifyToken, async (req, res) => {
+router.delete("/:projectId/comments/:commentId", verifyToken, validateObjectId(["projectId", "commentId"]), async (req, res) => {
     try {
         const project = await Project.findById(req.params.projectId);
         if (!project) {

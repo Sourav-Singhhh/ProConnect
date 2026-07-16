@@ -1,6 +1,7 @@
 const express = require("express");
 const Notification = require("../models/Notification");
 const verifyToken = require("../middleware/authMiddleware");
+const validateObjectId = require("../middleware/validateObjectId");
 
 const router = express.Router();
 
@@ -43,7 +44,7 @@ router.put("/mark-all-read", verifyToken, async (req, res) => {
 });
 
 // PUT /api/notifications/:notificationId/read - Mark one notification as read
-router.put("/:notificationId/read", verifyToken, async (req, res) => {
+router.put("/:notificationId/read", verifyToken, validateObjectId("notificationId"), async (req, res) => {
     try {
         const notification = await Notification.findOneAndUpdate(
             { _id: req.params.notificationId, recipient: req.userId },

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { api } from "../api";
 import Icon from "./Icon";
 import Toast from "./Toast";
@@ -17,6 +17,26 @@ export default function LanguageSection({ userId, isOwnProfile }) {
   const [proficiency, setProficiency] = useState("elementary");
   const [formError, setFormError] = useState("");
   const [toast, setToast] = useState(null);
+
+  const activeElementRef = useRef(null);
+
+  useEffect(() => {
+    if (modalOpen) {
+      activeElementRef.current = document.activeElement;
+      const handleKeyDown = (e) => {
+        if (e.key === "Escape") setModalOpen(false);
+      };
+      window.addEventListener("keydown", handleKeyDown);
+      return () => {
+        window.removeEventListener("keydown", handleKeyDown);
+      };
+    } else {
+      if (activeElementRef.current && typeof activeElementRef.current.focus === "function") {
+        activeElementRef.current.focus();
+        activeElementRef.current = null;
+      }
+    }
+  }, [modalOpen]);
 
   const loadLanguages = async () => {
     setLoading(true);
@@ -179,11 +199,17 @@ export default function LanguageSection({ userId, isOwnProfile }) {
 
       {/* Modal Overlay */}
       {modalOpen && (
-        <div className="modalOverlay" style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(15, 23, 42, 0.6)", zIndex: 1000, display: "grid", placeItems: "center", padding: "16px" }}>
+        <div
+          className="modalOverlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="language-modal-title"
+          style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(15, 23, 42, 0.6)", zIndex: 1000, display: "grid", placeItems: "center", padding: "16px" }}
+        >
           <div className="card modalContent" style={{ width: "100%", maxWidth: "520px", padding: "24px", borderRadius: "16px", maxHeight: "90vh", overflowY: "auto" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
-              <h3 style={{ margin: 0, fontSize: "18px" }}>{editingItem ? "Edit Language" : "Add Language"}</h3>
-              <button type="button" onClick={() => setModalOpen(false)} style={{ border: 0, background: "transparent", fontSize: "20px", color: "#94a3b8", cursor: "pointer" }}>✕</button>
+              <h3 id="language-modal-title" style={{ margin: 0, fontSize: "18px" }}>{editingItem ? "Edit Language" : "Add Language"}</h3>
+              <button type="button" onClick={() => setModalOpen(false)} aria-label="Close dialog" style={{ border: 0, background: "transparent", fontSize: "20px", color: "#94a3b8", cursor: "pointer" }}>✕</button>
             </div>
 
             {formError && (
@@ -195,7 +221,7 @@ export default function LanguageSection({ userId, isOwnProfile }) {
             <form onSubmit={handleFormSubmit} style={{ display: "grid", gap: "14px" }} className="professionalForm">
               <label style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
                 Language *
-                <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. English" required />
+                <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. English" required autoFocus />
               </label>
 
               <label style={{ display: "flex", flexDirection: "column", gap: "4px" }}>

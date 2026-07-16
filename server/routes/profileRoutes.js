@@ -9,6 +9,8 @@ const Achievement = require("../models/Achievement");
 const UserLanguage = require("../models/UserLanguage");
 const Recommendation = require("../models/Recommendation");
 const Notification = require("../models/Notification");
+const rateLimiter = require("../middleware/rateLimiter");
+const validateObjectId = require("../middleware/validateObjectId");
 
 const router = express.Router();
 
@@ -526,17 +528,11 @@ router.delete("/education/:educationId", verifyToken, async (req, res) => {
 // -------------------------------------------------------------
 
 // GET /api/profile/timeline/:userId
-router.get("/timeline/:userId", verifyToken, async (req, res) => {
+router.get("/timeline/:userId", verifyToken, validateObjectId("userId"), async (req, res) => {
     try {
         const { userId } = req.params;
-        if (!mongoose.Types.ObjectId.isValid(userId)) {
-            return res.status(400).json({
-                error: "INVALID_USER_ID",
-                message: "Invalid user ID format."
-            });
-        }
 
-        const user = await User.findById(userId);
+        const user = await User.findById(userId).lean();
         if (!user) {
             return res.status(404).json({
                 error: "USER_NOT_FOUND",
@@ -546,8 +542,8 @@ router.get("/timeline/:userId", verifyToken, async (req, res) => {
 
         // Fetch experience and education in parallel
         const [experience, education] = await Promise.all([
-            Experience.find({ user: userId }).sort({ currentlyWorking: -1, startDate: -1, _id: 1 }),
-            Education.find({ user: userId }).sort({ currentlyStudying: -1, startYear: -1, _id: 1 })
+            Experience.find({ user: userId }).sort({ currentlyWorking: -1, startDate: -1, _id: 1 }).lean(),
+            Education.find({ user: userId }).sort({ currentlyStudying: -1, startYear: -1, _id: 1 }).lean()
         ]);
 
         res.json({ experience, education });
@@ -874,17 +870,11 @@ router.delete("/certification/:certificationId", verifyToken, async (req, res) =
 });
 
 // GET /api/profile/certifications/:userId
-router.get("/certifications/:userId", verifyToken, async (req, res) => {
+router.get("/certifications/:userId", verifyToken, validateObjectId("userId"), async (req, res) => {
     try {
         const { userId } = req.params;
-        if (!mongoose.Types.ObjectId.isValid(userId)) {
-            return res.status(400).json({
-                error: "INVALID_USER_ID",
-                message: "Invalid user ID format."
-            });
-        }
 
-        const user = await User.findById(userId);
+        const user = await User.findById(userId).lean();
         if (!user) {
             return res.status(404).json({
                 error: "USER_NOT_FOUND",
@@ -892,7 +882,7 @@ router.get("/certifications/:userId", verifyToken, async (req, res) => {
             });
         }
 
-        const certifications = await Certification.find({ user: userId }).sort({ issueDate: -1, _id: 1 });
+        const certifications = await Certification.find({ user: userId }).sort({ issueDate: -1, _id: 1 }).lean();
         res.json({ certifications });
     } catch (error) {
         console.error("Fetch certifications error:", error);
@@ -1136,17 +1126,11 @@ router.delete("/achievement/:achievementId", verifyToken, async (req, res) => {
 });
 
 // GET /api/profile/achievements/:userId
-router.get("/achievements/:userId", verifyToken, async (req, res) => {
+router.get("/achievements/:userId", verifyToken, validateObjectId("userId"), async (req, res) => {
     try {
         const { userId } = req.params;
-        if (!mongoose.Types.ObjectId.isValid(userId)) {
-            return res.status(400).json({
-                error: "INVALID_USER_ID",
-                message: "Invalid user ID format."
-            });
-        }
 
-        const user = await User.findById(userId);
+        const user = await User.findById(userId).lean();
         if (!user) {
             return res.status(404).json({
                 error: "USER_NOT_FOUND",
@@ -1154,7 +1138,7 @@ router.get("/achievements/:userId", verifyToken, async (req, res) => {
             });
         }
 
-        const achievements = await Achievement.find({ user: userId }).sort({ issueDate: -1, _id: 1 });
+        const achievements = await Achievement.find({ user: userId }).sort({ issueDate: -1, _id: 1 }).lean();
         res.json({ achievements });
     } catch (error) {
         console.error("Fetch achievements error:", error);
@@ -1371,17 +1355,11 @@ router.delete("/language/:languageId", verifyToken, async (req, res) => {
 });
 
 // GET /api/profile/languages/:userId
-router.get("/languages/:userId", verifyToken, async (req, res) => {
+router.get("/languages/:userId", verifyToken, validateObjectId("userId"), async (req, res) => {
     try {
         const { userId } = req.params;
-        if (!mongoose.Types.ObjectId.isValid(userId)) {
-            return res.status(400).json({
-                error: "INVALID_USER_ID",
-                message: "Invalid user ID format."
-            });
-        }
 
-        const user = await User.findById(userId);
+        const user = await User.findById(userId).lean();
         if (!user) {
             return res.status(404).json({
                 error: "USER_NOT_FOUND",
@@ -1389,7 +1367,7 @@ router.get("/languages/:userId", verifyToken, async (req, res) => {
             });
         }
 
-        const languages = await UserLanguage.find({ user: userId });
+        const languages = await UserLanguage.find({ user: userId }).lean();
 
         const rankMap = {
             native_bilingual: 5,
@@ -1433,10 +1411,24 @@ router.get("/languages/:userId", verifyToken, async (req, res) => {
 
 // -----------------------------------------------------------------------------
 // RECOMMENDATION ENDPOINTS
-// -------------------------------------------------------------
+// -----------------------------------------------------------------------------
+
+const recRequestLimiter = rateLimiter({
+    windowMs: 10 * 60 * 1000,
+    max: 10,
+    message: "Too many recommendation requests. Please try again in 10 minutes.",
+    keyPrefix: "rec_request"
+});
+
+const recGiveLimiter = rateLimiter({
+    windowMs: 10 * 60 * 1000,
+    max: 10,
+    message: "Too many recommendation responses/testimonials submitted. Please try again in 10 minutes.",
+    keyPrefix: "rec_give"
+});
 
 // POST /api/profile/recommendation/request
-router.post("/recommendation/request", verifyToken, async (req, res) => {
+router.post("/recommendation/request", verifyToken, validateObjectId("writerId"), recRequestLimiter, async (req, res) => {
     try {
         const { writerId, requestMessage, relationship } = req.body;
 
@@ -1444,13 +1436,6 @@ router.post("/recommendation/request", verifyToken, async (req, res) => {
             return res.status(400).json({
                 error: "RECOMMENDATION_REQUIRED_FIELD",
                 message: "Required fields are missing."
-            });
-        }
-
-        if (!mongoose.Types.ObjectId.isValid(writerId)) {
-            return res.status(400).json({
-                error: "INVALID_USER_ID",
-                message: "Invalid user ID format."
             });
         }
 
@@ -1483,7 +1468,7 @@ router.post("/recommendation/request", verifyToken, async (req, res) => {
             requester: req.userId,
             writer: writerId,
             status: "pending"
-        });
+        }).lean();
         if (existingPending) {
             return res.status(409).json({
                 error: "RECOMMENDATION_DUPLICATE_PENDING",
@@ -1505,7 +1490,7 @@ router.post("/recommendation/request", verifyToken, async (req, res) => {
             actor: req.userId,
             type: "recommendation_request",
             read: false
-        });
+        }).lean();
         if (!existingNotif) {
             await Notification.create({
                 recipient: writerId,
@@ -1525,7 +1510,7 @@ router.post("/recommendation/request", verifyToken, async (req, res) => {
 });
 
 // POST /api/profile/recommendation/respond/:recommendationId
-router.post("/recommendation/respond/:recommendationId", verifyToken, async (req, res) => {
+router.post("/recommendation/respond/:recommendationId", verifyToken, validateObjectId("recommendationId"), recGiveLimiter, async (req, res) => {
     try {
         const { recommendationId } = req.params;
         const { content, relationship } = req.body;
@@ -1536,11 +1521,10 @@ router.post("/recommendation/respond/:recommendationId", verifyToken, async (req
                 message: "Recommendation content is required."
             });
         }
-
-        if (!mongoose.Types.ObjectId.isValid(recommendationId)) {
+        if (content.length > 5000) {
             return res.status(400).json({
-                error: "INVALID_RECOMMENDATION_ID",
-                message: "Invalid recommendation ID format."
+                error: "BAD_REQUEST",
+                message: "Recommendation content cannot exceed 5000 characters."
             });
         }
 
@@ -1557,9 +1541,10 @@ router.post("/recommendation/respond/:recommendationId", verifyToken, async (req
             });
         }
 
+        const normalizedContent = content.trim().replace(/[ \t]+/g, " ");
         const updates = {
             status: "completed",
-            content: content.trim(),
+            content: normalizedContent,
             completedAt: new Date()
         };
 
@@ -1582,7 +1567,7 @@ router.post("/recommendation/respond/:recommendationId", verifyToken, async (req
             actor: req.userId,
             type: "recommendation_completed",
             read: false
-        });
+        }).lean();
         if (!existingNotif) {
             await Notification.create({
                 recipient: rec.requester,
@@ -1602,7 +1587,7 @@ router.post("/recommendation/respond/:recommendationId", verifyToken, async (req
 });
 
 // POST /api/profile/recommendation/give
-router.post("/recommendation/give", verifyToken, async (req, res) => {
+router.post("/recommendation/give", verifyToken, validateObjectId("recipientId"), recGiveLimiter, async (req, res) => {
     try {
         const { recipientId, content, relationship } = req.body;
 
@@ -1612,11 +1597,10 @@ router.post("/recommendation/give", verifyToken, async (req, res) => {
                 message: "Required fields are missing."
             });
         }
-
-        if (!mongoose.Types.ObjectId.isValid(recipientId)) {
+        if (content.length > 5000) {
             return res.status(400).json({
-                error: "INVALID_USER_ID",
-                message: "Invalid user ID format."
+                error: "BAD_REQUEST",
+                message: "Recommendation content cannot exceed 5000 characters."
             });
         }
 
@@ -1644,6 +1628,8 @@ router.post("/recommendation/give", verifyToken, async (req, res) => {
             });
         }
 
+        const normalizedContent = content.trim().replace(/[ \t]+/g, " ");
+
         // Option B Check: Detect pending request and complete it instead
         const pendingRequest = await Recommendation.findOne({
             requester: recipientId,
@@ -1653,7 +1639,7 @@ router.post("/recommendation/give", verifyToken, async (req, res) => {
 
         if (pendingRequest) {
             pendingRequest.status = "completed";
-            pendingRequest.content = content.trim();
+            pendingRequest.content = normalizedContent;
             pendingRequest.relationship = relationship;
             pendingRequest.completedAt = new Date();
             await pendingRequest.save();
@@ -1664,7 +1650,7 @@ router.post("/recommendation/give", verifyToken, async (req, res) => {
                 actor: req.userId,
                 type: "recommendation_completed",
                 read: false
-            });
+            }).lean();
             if (!existingNotif) {
                 await Notification.create({
                     recipient: recipientId,
@@ -1681,7 +1667,7 @@ router.post("/recommendation/give", verifyToken, async (req, res) => {
             requester: recipientId,
             writer: req.userId,
             status: "completed",
-            content: content.trim(),
+            content: normalizedContent,
             relationship,
             completedAt: new Date(),
             visible: false // defaults to false
@@ -1693,7 +1679,7 @@ router.post("/recommendation/give", verifyToken, async (req, res) => {
             actor: req.userId,
             type: "recommendation_completed",
             read: false
-        });
+        }).lean();
         if (!existingNotif) {
             await Notification.create({
                 recipient: recipientId,
@@ -1713,7 +1699,7 @@ router.post("/recommendation/give", verifyToken, async (req, res) => {
 });
 
 // PATCH /api/profile/recommendation/visibility/:recommendationId
-router.patch("/recommendation/visibility/:recommendationId", verifyToken, async (req, res) => {
+router.patch("/recommendation/visibility/:recommendationId", verifyToken, validateObjectId("recommendationId"), async (req, res) => {
     try {
         const { recommendationId } = req.params;
         const { visible } = req.body;
@@ -1722,13 +1708,6 @@ router.patch("/recommendation/visibility/:recommendationId", verifyToken, async 
             return res.status(400).json({
                 error: "RECOMMENDATION_INVALID_VISIBILITY",
                 message: "Visibility parameter must be a boolean."
-            });
-        }
-
-        if (!mongoose.Types.ObjectId.isValid(recommendationId)) {
-            return res.status(400).json({
-                error: "INVALID_RECOMMENDATION_ID",
-                message: "Invalid recommendation ID format."
             });
         }
 
@@ -1758,17 +1737,10 @@ router.patch("/recommendation/visibility/:recommendationId", verifyToken, async 
 });
 
 // PATCH /api/profile/recommendation/edit/:recommendationId
-router.patch("/recommendation/edit/:recommendationId", verifyToken, async (req, res) => {
+router.patch("/recommendation/edit/:recommendationId", verifyToken, validateObjectId("recommendationId"), async (req, res) => {
     try {
         const { recommendationId } = req.params;
         const { content, relationship } = req.body;
-
-        if (!mongoose.Types.ObjectId.isValid(recommendationId)) {
-            return res.status(400).json({
-                error: "INVALID_RECOMMENDATION_ID",
-                message: "Invalid recommendation ID format."
-            });
-        }
 
         const rec = await Recommendation.findOne({
             _id: recommendationId,
@@ -1791,7 +1763,13 @@ router.patch("/recommendation/edit/:recommendationId", verifyToken, async (req, 
                     message: "Recommendation content is required."
                 });
             }
-            updates.content = content.trim();
+            if (content.length > 5000) {
+                return res.status(400).json({
+                    error: "BAD_REQUEST",
+                    message: "Recommendation content cannot exceed 5000 characters."
+                });
+            }
+            updates.content = content.trim().replace(/[ \t]+/g, " ");
         }
 
         if (relationship !== undefined) {
@@ -1829,7 +1807,8 @@ router.get("/recommendations/pending", verifyToken, async (req, res) => {
             status: "pending"
         })
             .populate("requester", "name headline avatar")
-            .sort({ createdAt: -1 });
+            .sort({ createdAt: -1 })
+            .lean();
 
         res.json({ pending: list });
     } catch (error) {
@@ -1842,17 +1821,10 @@ router.get("/recommendations/pending", verifyToken, async (req, res) => {
 });
 
 // GET /api/profile/recommendations/given/:userId
-router.get("/recommendations/given/:userId", verifyToken, async (req, res) => {
+router.get("/recommendations/given/:userId", verifyToken, validateObjectId("userId"), async (req, res) => {
     try {
         const { userId } = req.params;
-        if (!mongoose.Types.ObjectId.isValid(userId)) {
-            return res.status(400).json({
-                error: "INVALID_USER_ID",
-                message: "Invalid user ID format."
-            });
-        }
-
-        const user = await User.findById(userId);
+        const user = await User.findById(userId).lean();
         if (!user) {
             return res.status(404).json({
                 error: "USER_NOT_FOUND",
@@ -1864,7 +1836,8 @@ router.get("/recommendations/given/:userId", verifyToken, async (req, res) => {
 
         const list = await Recommendation.find(query)
             .populate("requester", "name headline avatar")
-            .sort({ completedAt: -1, _id: 1 });
+            .sort({ completedAt: -1, _id: 1 })
+            .lean();
 
         res.json({ recommendations: list });
     } catch (error) {
@@ -1877,17 +1850,10 @@ router.get("/recommendations/given/:userId", verifyToken, async (req, res) => {
 });
 
 // GET /api/profile/recommendations/:userId
-router.get("/recommendations/:userId", verifyToken, async (req, res) => {
+router.get("/recommendations/:userId", verifyToken, validateObjectId("userId"), async (req, res) => {
     try {
         const { userId } = req.params;
-        if (!mongoose.Types.ObjectId.isValid(userId)) {
-            return res.status(400).json({
-                error: "INVALID_USER_ID",
-                message: "Invalid user ID format."
-            });
-        }
-
-        const user = await User.findById(userId);
+        const user = await User.findById(userId).lean();
         if (!user) {
             return res.status(404).json({
                 error: "USER_NOT_FOUND",
@@ -1902,7 +1868,8 @@ router.get("/recommendations/:userId", verifyToken, async (req, res) => {
 
         const list = await Recommendation.find(query)
             .populate("writer", "name headline avatar")
-            .sort({ completedAt: -1, _id: 1 });
+            .sort({ completedAt: -1, _id: 1 })
+            .lean();
 
         res.json({ recommendations: list });
     } catch (error) {
@@ -1915,15 +1882,9 @@ router.get("/recommendations/:userId", verifyToken, async (req, res) => {
 });
 
 // DELETE /api/profile/recommendation/:recommendationId
-router.delete("/recommendation/:recommendationId", verifyToken, async (req, res) => {
+router.delete("/recommendation/:recommendationId", verifyToken, validateObjectId("recommendationId"), async (req, res) => {
     try {
         const { recommendationId } = req.params;
-        if (!mongoose.Types.ObjectId.isValid(recommendationId)) {
-            return res.status(400).json({
-                error: "INVALID_RECOMMENDATION_ID",
-                message: "Invalid recommendation ID format."
-            });
-        }
 
         const deleted = await Recommendation.findOneAndDelete({
             _id: recommendationId,

@@ -3,6 +3,7 @@ const User = require("../models/User");
 const ConnectionRequest = require("../models/ConnectionRequest");
 const Notification = require("../models/Notification");
 const verifyToken = require("../middleware/authMiddleware");
+const validateObjectId = require("../middleware/validateObjectId");
 const { getRecommendations } = require("../services/recommendationService");
 
 const analyticsService = require("../services/analyticsService");
@@ -58,7 +59,7 @@ router.get("/", verifyToken, async (req, res) => {
     }
 });
 
-router.get("/profile/:userId", verifyToken, async (req, res) => {
+router.get("/profile/:userId", verifyToken, validateObjectId("userId"), async (req, res) => {
     try {
         const user = await User.findById(req.params.userId)
             .select("name headline bio skills avatar coverImage education experience socialLinks connections createdAt");
@@ -122,7 +123,7 @@ router.get("/recommendations", verifyToken, async (req, res) => {
     }
 });
 
-router.post("/:userId/connection-request", verifyToken, async (req, res) => {
+router.post("/:userId/connection-request", verifyToken, validateObjectId("userId"), async (req, res) => {
     try {
         if (req.params.userId === req.userId) return res.status(400).send("You cannot connect with yourself");
         const [currentUser, targetUser] = await Promise.all([User.findById(req.userId), User.findById(req.params.userId)]);
@@ -142,7 +143,7 @@ router.post("/:userId/connection-request", verifyToken, async (req, res) => {
     } catch (error) { console.error(error); res.status(500).send("Server error"); }
 });
 
-router.delete("/:userId/connection-request", verifyToken, async (req, res) => {
+router.delete("/:userId/connection-request", verifyToken, validateObjectId("userId"), async (req, res) => {
     try {
         const request = await ConnectionRequest.findOneAndDelete({ sender: req.userId, recipient: req.params.userId, status: "pending" });
         if (!request) return res.status(404).send("Outgoing request not found");
@@ -150,7 +151,7 @@ router.delete("/:userId/connection-request", verifyToken, async (req, res) => {
     } catch (error) { console.error(error); res.status(500).send("Server error"); }
 });
 
-router.put("/connection-requests/:requestId/accept", verifyToken, async (req, res) => {
+router.put("/connection-requests/:requestId/accept", verifyToken, validateObjectId("requestId"), async (req, res) => {
     try {
         const request = await ConnectionRequest.findOne({ _id: req.params.requestId, recipient: req.userId, status: "pending" });
         if (!request) return res.status(404).send("Incoming request not found");
@@ -168,7 +169,7 @@ router.put("/connection-requests/:requestId/accept", verifyToken, async (req, re
     } catch (error) { console.error(error); res.status(500).send("Server error"); }
 });
 
-router.delete("/connection-requests/:requestId", verifyToken, async (req, res) => {
+router.delete("/connection-requests/:requestId", verifyToken, validateObjectId("requestId"), async (req, res) => {
     try {
         const request = await ConnectionRequest.findOneAndDelete({ _id: req.params.requestId, recipient: req.userId, status: "pending" });
         if (!request) return res.status(404).send("Incoming request not found");
@@ -176,7 +177,7 @@ router.delete("/connection-requests/:requestId", verifyToken, async (req, res) =
     } catch (error) { console.error(error); res.status(500).send("Server error"); }
 });
 
-router.delete("/:userId/connection", verifyToken, async (req, res) => {
+router.delete("/:userId/connection", verifyToken, validateObjectId("userId"), async (req, res) => {
     try {
         const [currentUser, targetUser] = await Promise.all([User.findById(req.userId), User.findById(req.params.userId)]);
         if (!targetUser) return res.status(404).send("User not found");

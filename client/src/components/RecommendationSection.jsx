@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import { api } from "../api";
 import Icon from "./Icon";
 import Toast from "./Toast";
@@ -18,6 +18,32 @@ export default function RecommendationSection({ userId, isOwnProfile }) {
   const [giveModalOpen, setGiveModalOpen] = useState(false);
   const [writeModalOpen, setWriteModalOpen] = useState(false);
   const [editModalOpen, setEditModalOpen] = useState(false);
+
+  const activeElementRef = useRef(null);
+
+  useEffect(() => {
+    const isAnyModalOpen = requestModalOpen || giveModalOpen || writeModalOpen || editModalOpen;
+    if (isAnyModalOpen) {
+      activeElementRef.current = document.activeElement;
+      const handleKeyDown = (e) => {
+        if (e.key === "Escape") {
+          setRequestModalOpen(false);
+          setGiveModalOpen(false);
+          setWriteModalOpen(false);
+          setEditModalOpen(false);
+        }
+      };
+      window.addEventListener("keydown", handleKeyDown);
+      return () => {
+        window.removeEventListener("keydown", handleKeyDown);
+      };
+    } else {
+      if (activeElementRef.current && typeof activeElementRef.current.focus === "function") {
+        activeElementRef.current.focus();
+        activeElementRef.current = null;
+      }
+    }
+  }, [requestModalOpen, giveModalOpen, writeModalOpen, editModalOpen]);
 
   // Form states
   const [targetConnectionId, setTargetConnectionId] = useState("");
@@ -463,17 +489,23 @@ export default function RecommendationSection({ userId, isOwnProfile }) {
 
       {/* REQUEST MODAL */}
       {requestModalOpen && (
-        <div className="modalOverlay" style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(15, 23, 42, 0.6)", zIndex: 1000, display: "grid", placeItems: "center", padding: "16px" }}>
+        <div
+          className="modalOverlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="request-modal-title"
+          style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(15, 23, 42, 0.6)", zIndex: 1000, display: "grid", placeItems: "center", padding: "16px" }}
+        >
           <div className="card modalContent" style={{ width: "100%", maxWidth: "520px", padding: "24px", borderRadius: "16px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
-              <h3 style={{ margin: 0 }}>Ask for Recommendation</h3>
-              <button type="button" onClick={() => setRequestModalOpen(false)} style={{ border: 0, background: "transparent", fontSize: "20px", cursor: "pointer" }}>✕</button>
+              <h3 id="request-modal-title" style={{ margin: 0 }}>Ask for Recommendation</h3>
+              <button type="button" onClick={() => setRequestModalOpen(false)} aria-label="Close dialog" style={{ border: 0, background: "transparent", fontSize: "20px", cursor: "pointer" }}>✕</button>
             </div>
             {formError && <div className="error" style={{ marginBottom: "12px", color: "#b91c1c" }}>{formError}</div>}
             <form onSubmit={handleRequestSubmit} style={{ display: "grid", gap: "14px" }} className="professionalForm">
               <label style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
                 Choose Connection *
-                <select value={targetConnectionId} onChange={(e) => setTargetConnectionId(e.target.value)} required>
+                <select value={targetConnectionId} onChange={(e) => setTargetConnectionId(e.target.value)} required autoFocus>
                   {myConnections.map(c => (
                     <option key={c._id} value={c._id}>{c.name}</option>
                   ))}
@@ -507,17 +539,23 @@ export default function RecommendationSection({ userId, isOwnProfile }) {
 
       {/* GIVE MODAL */}
       {giveModalOpen && (
-        <div className="modalOverlay" style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(15, 23, 42, 0.6)", zIndex: 1000, display: "grid", placeItems: "center", padding: "16px" }}>
+        <div
+          className="modalOverlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="give-modal-title"
+          style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(15, 23, 42, 0.6)", zIndex: 1000, display: "grid", placeItems: "center", padding: "16px" }}
+        >
           <div className="card modalContent" style={{ width: "100%", maxWidth: "520px", padding: "24px", borderRadius: "16px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
-              <h3 style={{ margin: 0 }}>Give Recommendation</h3>
-              <button type="button" onClick={() => setGiveModalOpen(false)} style={{ border: 0, background: "transparent", fontSize: "20px", cursor: "pointer" }}>✕</button>
+              <h3 id="give-modal-title" style={{ margin: 0 }}>Give Recommendation</h3>
+              <button type="button" onClick={() => setGiveModalOpen(false)} aria-label="Close dialog" style={{ border: 0, background: "transparent", fontSize: "20px", cursor: "pointer" }}>✕</button>
             </div>
             {formError && <div className="error" style={{ marginBottom: "12px", color: "#b91c1c" }}>{formError}</div>}
             <form onSubmit={handleGiveSubmit} style={{ display: "grid", gap: "14px" }} className="professionalForm">
               <label style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
                 Choose Connection *
-                <select value={targetConnectionId} onChange={(e) => setTargetConnectionId(e.target.value)} required>
+                <select value={targetConnectionId} onChange={(e) => setTargetConnectionId(e.target.value)} required autoFocus>
                   {myConnections.map(c => (
                     <option key={c._id} value={c._id}>{c.name}</option>
                   ))}
@@ -551,17 +589,23 @@ export default function RecommendationSection({ userId, isOwnProfile }) {
 
       {/* WRITE MODAL */}
       {writeModalOpen && (
-        <div className="modalOverlay" style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(15, 23, 42, 0.6)", zIndex: 1000, display: "grid", placeItems: "center", padding: "16px" }}>
+        <div
+          className="modalOverlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="write-modal-title"
+          style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(15, 23, 42, 0.6)", zIndex: 1000, display: "grid", placeItems: "center", padding: "16px" }}
+        >
           <div className="card modalContent" style={{ width: "100%", maxWidth: "520px", padding: "24px", borderRadius: "16px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
-              <h3 style={{ margin: 0 }}>Write Recommendation for {selectedPendingRequest?.requester?.name}</h3>
-              <button type="button" onClick={() => setWriteModalOpen(false)} style={{ border: 0, background: "transparent", fontSize: "20px", cursor: "pointer" }}>✕</button>
+              <h3 id="write-modal-title" style={{ margin: 0 }}>Write Recommendation for {selectedPendingRequest?.requester?.name}</h3>
+              <button type="button" onClick={() => setWriteModalOpen(false)} aria-label="Close dialog" style={{ border: 0, background: "transparent", fontSize: "20px", cursor: "pointer" }}>✕</button>
             </div>
             {formError && <div className="error" style={{ marginBottom: "12px", color: "#b91c1c" }}>{formError}</div>}
             <form onSubmit={handleWriteSubmit} style={{ display: "grid", gap: "14px" }} className="professionalForm">
               <label style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
                 Relationship *
-                <select value={relationship} onChange={(e) => setRelationship(e.target.value)} required>
+                <select value={relationship} onChange={(e) => setRelationship(e.target.value)} required autoFocus>
                   <option value="manager">Manager</option>
                   <option value="colleague">Colleague</option>
                   <option value="team_lead">Team Lead</option>
@@ -587,17 +631,23 @@ export default function RecommendationSection({ userId, isOwnProfile }) {
 
       {/* EDIT MODAL */}
       {editModalOpen && (
-        <div className="modalOverlay" style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(15, 23, 42, 0.6)", zIndex: 1000, display: "grid", placeItems: "center", padding: "16px" }}>
+        <div
+          className="modalOverlay"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="edit-modal-title"
+          style={{ position: "fixed", top: 0, left: 0, right: 0, bottom: 0, background: "rgba(15, 23, 42, 0.6)", zIndex: 1000, display: "grid", placeItems: "center", padding: "16px" }}
+        >
           <div className="card modalContent" style={{ width: "100%", maxWidth: "520px", padding: "24px", borderRadius: "16px" }}>
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "16px" }}>
-              <h3 style={{ margin: 0 }}>Edit Recommendation</h3>
-              <button type="button" onClick={() => setEditModalOpen(false)} style={{ border: 0, background: "transparent", fontSize: "20px", cursor: "pointer" }}>✕</button>
+              <h3 id="edit-modal-title" style={{ margin: 0 }}>Edit Recommendation</h3>
+              <button type="button" onClick={() => setEditModalOpen(false)} aria-label="Close dialog" style={{ border: 0, background: "transparent", fontSize: "20px", cursor: "pointer" }}>✕</button>
             </div>
             {formError && <div className="error" style={{ marginBottom: "12px", color: "#b91c1c" }}>{formError}</div>}
             <form onSubmit={handleEditSubmit} style={{ display: "grid", gap: "14px" }} className="professionalForm">
               <label style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
                 Relationship *
-                <select value={relationship} onChange={(e) => setRelationship(e.target.value)} required>
+                <select value={relationship} onChange={(e) => setRelationship(e.target.value)} required autoFocus>
                   <option value="manager">Manager</option>
                   <option value="colleague">Colleague</option>
                   <option value="team_lead">Team Lead</option>

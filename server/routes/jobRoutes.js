@@ -5,6 +5,7 @@ const Notification = require("../models/Notification");
 const User = require("../models/User");
 const SavedItem = require("../models/SavedItem");
 const verifyToken = require("../middleware/authMiddleware");
+const validateObjectId = require("../middleware/validateObjectId");
 
 const router = express.Router();
 
@@ -92,7 +93,7 @@ router.get("/", verifyToken, async (req, res) => {
 });
 
 // GET /api/jobs/:jobId - Get a single job's details
-router.get("/:jobId", verifyToken, async (req, res) => {
+router.get("/:jobId", verifyToken, validateObjectId("jobId"), async (req, res) => {
     try {
         const job = await Job.findById(req.params.jobId).populate("creator", "name avatar headline");
         if (!job) {
@@ -149,7 +150,7 @@ router.post("/", verifyToken, async (req, res) => {
 });
 
 // PUT /api/jobs/:jobId - Edit a job post
-router.put("/:jobId", verifyToken, async (req, res) => {
+router.put("/:jobId", verifyToken, validateObjectId("jobId"), async (req, res) => {
     try {
         const job = await Job.findById(req.params.jobId);
         if (!job) {
@@ -189,7 +190,7 @@ router.put("/:jobId", verifyToken, async (req, res) => {
 });
 
 // DELETE /api/jobs/:jobId - Delete a job post
-router.delete("/:jobId", verifyToken, async (req, res) => {
+router.delete("/:jobId", verifyToken, validateObjectId("jobId"), async (req, res) => {
     try {
         const job = await Job.findById(req.params.jobId);
         if (!job) {
@@ -216,7 +217,7 @@ router.delete("/:jobId", verifyToken, async (req, res) => {
 });
 
 // PUT /api/jobs/:jobId/status - Open/close a job post
-router.put("/:jobId/status", verifyToken, async (req, res) => {
+router.put("/:jobId/status", verifyToken, validateObjectId("jobId"), async (req, res) => {
     try {
         const job = await Job.findById(req.params.jobId);
         if (!job) {
@@ -242,7 +243,7 @@ router.put("/:jobId/status", verifyToken, async (req, res) => {
 });
 
 // GET /api/jobs/:jobId/applicants - Get applicants for own job
-router.get("/:jobId/applicants", verifyToken, async (req, res) => {
+router.get("/:jobId/applicants", verifyToken, validateObjectId("jobId"), async (req, res) => {
     try {
         const job = await Job.findById(req.params.jobId);
         if (!job) {
@@ -273,7 +274,7 @@ router.get("/:jobId/applicants", verifyToken, async (req, res) => {
 });
 
 // POST /api/jobs/:jobId/apply - Apply to a job
-router.post("/:jobId/apply", verifyToken, async (req, res) => {
+router.post("/:jobId/apply", verifyToken, validateObjectId("jobId"), async (req, res) => {
     try {
         const { coverNote } = req.body;
         const job = await Job.findById(req.params.jobId);
@@ -328,7 +329,7 @@ router.post("/:jobId/apply", verifyToken, async (req, res) => {
 });
 
 // PUT /api/jobs/:jobId/applications/:applicationId/status - Update applicant status
-router.put("/:jobId/applications/:applicationId/status", verifyToken, async (req, res) => {
+router.put("/:jobId/applications/:applicationId/status", verifyToken, validateObjectId(["jobId", "applicationId"]), async (req, res) => {
     try {
         const { status } = req.body;
         if (!["Reviewing", "Shortlisted", "Rejected"].includes(status)) {
