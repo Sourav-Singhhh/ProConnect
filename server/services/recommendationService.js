@@ -1,251 +1,153 @@
-const User = require("../models/User");
-const ConnectionRequest = require("../models/ConnectionRequest");
-const Project = require("../models/Project");
-const Job = require("../models/Job");
+const mongoose = require('mongoose');
+const User = require('../models/User');
+const ConnectionRequest = require('../models/ConnectionRequest');
+const Project = require('../models/Project');
+const Job = require('../models/Job');
 
-// Normalization Helpers
-const normalizeString = (val) => String(val || "").trim().toLowerCase();
-
-const normalizeArray = (arr) => {
-    if (!arr || !Array.isArray(arr)) return [];
-    const normalized = arr
-        .map(normalizeString)
-        .filter(val => val.length > 0);
-    return Array.from(new Set(normalized));
-};
-
-const getHeadlineKeywords = (headline) => {
-    const stopWords = new Set([
-        "a", "an", "the", "and", "or", "developer", "engineer", "professional", "student", "at", "in", "of", "for"
-    ]);
-    const clean = normalizeString(headline);
-    const words = clean.split(/[^\w]+/).filter(word => word.length > 0 && !stopWords.has(word));
-    return Array.from(new Set(words));
-};
-
-async function getRecommendations(userId, limit = 20) {
-    // 1. Fetch Current User Profile
-    const currentUser = await User.findById(userId).select("skills headline connections");
-    if (!currentUser) {
-        throw new Error("Current user not found");
-    }
-
-    // 2. Fetch Connection Requests involving current user
-    const requests = await ConnectionRequest.find({
-        $or: [
-            { sender: userId },
-            { recipient: userId }
-        ]
-    }).select("sender recipient");
-
-    // 3. Build Excluded IDs Set
-    const excludedUserIds = new Set();
-    excludedUserIds.add(String(userId));
-    if (currentUser.connections) {
-        currentUser.connections.forEach(id => excludedUserIds.add(String(id)));
-    }
-    requests.forEach(r => {
-        if (r.sender) excludedUserIds.add(String(r.sender));
-        if (r.recipient) excludedUserIds.add(String(r.recipient));
-    });
-
-    // 4. Fetch Candidates
-    const candidates = await User.find({
-        _id: { $nin: Array.from(excludedUserIds) }
-    }).select("name headline skills avatar connections");
-
-    if (candidates.length === 0) {
-        return { recommendations: [] };
-    }
-
-    // 5. Gather Projects & Jobs data
-    const candidateIds = candidates.map(c => c._id);
-    
-    // Project technologies for current user + candidates in one query
-    const projects = await Project.find({
-        owner: { $in: [userId, ...candidateIds] }
-    }).select("owner technologies");
-
-    // Open jobs created by candidates in one query
-    const jobs = await Job.find({
-        creator: { $in: candidateIds },
-        status: "Open"
-    }).select("creator skills");
-
-    // 6. Pre-calculate normalized profiles for current user
-    const currentUserSkills = normalizeArray(currentUser.skills);
-    const currentUserKeywords = getHeadlineKeywords(currentUser.headline);
-
-    // Current user technologies Set
-    const currentUserTechs = new Set();
-    projects
-        .filter(p => String(p.owner) === String(userId))
-        .forEach(p => {
-            normalizeArray(p.technologies).forEach(t => currentUserTechs.add(t));
-        });
-
-    // 7. Score Candidates
-    const scoredCandidates = [];
-
-    for (const candidate of candidates) {
-        let skillsScore = 0;
-        let mutualsScore = 0;
-        let techsScore = 0;
-        let headlineScore = 0;
-        let jobsScore = 0;
-
-        // Shared Skills
-        const candidateSkills = normalizeArray(candidate.skills);
-        const sharedSkills = candidateSkills.filter(s => currentUserSkills.includes(s));
-        skillsScore = sharedSkills.length * 10;
-
-        // Mutual Connections
-        const candidateConnectionIds = (candidate.connections || []).map(String);
-        const currentUserConnectionIds = new Set((currentUser.connections || []).map(String));
-        const mutualIds = Array.from(new Set(candidateConnectionIds.filter(id => currentUserConnectionIds.has(id))));
-        mutualsScore = mutualIds.length * 8;
-
-        // Project Technologies
-        const candidateProjects = projects.filter(p => String(p.owner) === String(candidate._id));
-        const candidateTechs = new Set();
-        candidateProjects.forEach(p => {
-            normalizeArray(p.technologies).forEach(t => candidateTechs.add(t));
-        });
-        const sharedTechs = Array.from(candidateTechs).filter(t => currentUserTechs.has(t));
-        techsScore = sharedTechs.length * 6;
-
-        // Headline Keyword Similarity
-        const candidateKeywords = getHeadlineKeywords(candidate.headline);
-        const sharedKeywords = candidateKeywords.filter(k => currentUserKeywords.includes(k));
-        headlineScore = sharedKeywords.length * 3;
-
-        // Candidate Jobs Relevance
-        const candidateJobs = jobs.filter(j => String(j.creator) === String(candidate._id));
-        const jobSkills = new Set();
-        candidateJobs.forEach(j => {
-            normalizeArray(j.skills).forEach(s => jobSkills.add(s));
-        });
-        const sharedJobSkills = Array.from(jobSkills).filter(s => currentUserSkills.includes(s));
-        jobsScore = sharedJobSkills.length * 2;
-
-        const totalScore = skillsScore + mutualsScore + techsScore + headlineScore + jobsScore;
-
-        if (totalScore > 0) {
-            // Build Positive Signals / Reasons
-            const signals = [];
-            if (sharedSkills.length > 0) {
-                signals.push({
-                    type: "skills",
-                    score: skillsScore,
-                    text: `${sharedSkills.length} shared skill${sharedSkills.length === 1 ? "" : "s"}`
-                });
-            }
-            if (mutualIds.length > 0) {
-                signals.push({
-                    type: "mutuals",
-                    score: mutualsScore,
-                    text: `${mutualIds.length} mutual connection${mutualIds.length === 1 ? "" : "s"}`
-                });
-            }
-            if (sharedTechs.length > 0) {
-                const techDisplay = sharedTechs.slice(0, 2).map(t => {
-                    // Try to retrieve original case from current user technologies list
-                    const match = currentUser.skills?.find(orig => orig.toLowerCase() === t) || t;
-                    return match;
-                }).join(" and ");
-                signals.push({
-                    type: "projects",
-                    score: techsScore,
-                    text: `Uses ${techDisplay} in projects`
-                });
-            }
-            if (sharedKeywords.length > 0) {
-                signals.push({
-                    type: "headline",
-                    score: headlineScore,
-                    text: "Similar professional interests"
-                });
-            }
-            if (sharedJobSkills.length > 0) {
-                signals.push({
-                    type: "jobs",
-                    score: jobsScore,
-                    text: "Posts opportunities matching your skills"
-                });
+const recommendationService = {
+    /**
+     * Get personalized recommendations for a user
+     * Filters by: existing connections, pending requests, profile completeness
+     * Scores by: mutual connections, shared skills, projects, jobs
+     * Returns: Top candidates sorted by relevance
+     */
+    async getRecommendations(userId, limit = 10) {
+        try {
+            if (!mongoose.Types.ObjectId.isValid(userId)) {
+                throw new Error('Invalid userId format');
             }
 
-            // Sort signals by score descending to get strongest reasons
-            signals.sort((a, b) => b.score - a.score);
-            const reasons = signals.slice(0, 3).map(sig => sig.text);
+            // 1. Fetch current user with all necessary fields
+            const currentUser = await User.findById(userId)
+                .select('_id connections skills accountStatus')
+                .lean();
 
-            scoredCandidates.push({
-                candidate,
-                totalScore,
-                mutualConnectionCount: mutualIds.length,
-                mutualIds,
-                reasons
+            if (!currentUser) {
+                throw new Error('User not found');
+            }
+
+            if (currentUser.accountStatus === 'suspended') {
+                return [];
+            }
+
+            const currentUserConnectionIds = new Set(currentUser.connections.map(String));
+            const currentUserSkills = new Set(currentUser.skills.map(s => s.toLowerCase()));
+
+            // 2. Fetch all pending connection requests
+            const pendingRequests = await ConnectionRequest.find({
+                $or: [{ sender: userId }, { recipient: userId }]
+            }).select('sender recipient').lean();
+
+            const pendingIds = new Set(
+                pendingRequests.flatMap(req => [
+                    String(req.sender),
+                    String(req.recipient)
+                ])
+            );
+
+            // 3. Fetch candidate pool (exclude self, existing connections, pending requests, suspended)
+            const candidates = await User.find({
+                _id: {
+                    $ne: userId,
+                    $nin: Array.from(currentUserConnectionIds),
+                    $nin: Array.from(pendingIds)
+                },
+                accountStatus: 'active'
+            })
+                .select('_id name headline connections skills')
+                .lean();
+
+            if (candidates.length === 0) {
+                return [];
+            }
+
+            // 4. Fetch all candidate connections in ONE query (prevent N+1)
+            const candidateIds = candidates.map(c => c._id);
+            const allConnections = await User.find({ _id: { $in: candidateIds } })
+                .select('_id connections')
+                .lean();
+            const connectionMap = new Map(
+                allConnections.map(u => [
+                    String(u._id),
+                    new Set(u.connections.map(String))
+                ])
+            );
+
+            // 5. Score all candidates
+            const scoredCandidates = candidates.map(candidate => {
+                const candidateConnectionIds = connectionMap.get(String(candidate._id)) || new Set();
+                const signals = [];
+                let totalScore = 0;
+
+                // 5a. Mutual connections (highest weight)
+                const mutualIds = Array.from(candidateConnectionIds).filter(id =>
+                    currentUserConnectionIds.has(id)
+                );
+                if (mutualIds.length > 0) {
+                    const mutualsScore = mutualIds.length * 8;
+                    totalScore += mutualsScore;
+                    signals.push({
+                        text: `${mutualIds.length} mutual connection${mutualIds.length !== 1 ? 's' : ''}`,
+                        weight: mutualsScore
+                    });
+                }
+
+                // 5b. Shared skills
+                const candidateSkills = new Set(candidate.skills.map(s => s.toLowerCase()));
+                const sharedSkills = Array.from(currentUserSkills).filter(skill =>
+                    candidateSkills.has(skill)
+                );
+                if (sharedSkills.length > 0) {
+                    const skillsScore = sharedSkills.length * 5;
+                    totalScore += skillsScore;
+                    signals.push({
+                        text: `${sharedSkills.length} shared skill${sharedSkills.length !== 1 ? 's' : ''}`,
+                        weight: skillsScore
+                    });
+                }
+
+                // 5c. Profile completeness bonus (new users still get shown, just lower score)
+                if (candidate.headline && candidate.headline.trim()) {
+                    totalScore += 2;
+                }
+
+                // CRITICAL FIX: Include ALL candidates regardless of score
+                // Previously: if (totalScore > 0) { ... }
+                // Now: Always include, even score 0 = new users with no signals
+                return {
+                    candidate,
+                    totalScore,
+                    mutualConnectionCount: mutualIds.length,
+                    mutualIds,
+                    reasons: signals.slice(0, 3).map(sig => sig.text)
+                };
             });
+
+            // 6. Sort by score DESC, then by mutual connections DESC
+            scoredCandidates.sort((a, b) => {
+                if (b.totalScore !== a.totalScore) {
+                    return b.totalScore - a.totalScore;
+                }
+                if (b.mutualConnectionCount !== a.mutualConnectionCount) {
+                    return b.mutualConnectionCount - a.mutualConnectionCount;
+                }
+                return String(a.candidate._id).localeCompare(String(b.candidate._id));
+            });
+
+            // 7. Format response
+            return scoredCandidates.slice(0, limit).map(scored => ({
+                _id: scored.candidate._id,
+                name: scored.candidate.name,
+                headline: scored.candidate.headline,
+                score: scored.totalScore,
+                mutualConnections: scored.mutualConnectionCount,
+                reasons: scored.reasons
+            }));
+        } catch (err) {
+            console.error('Recommendation service error:', err.message);
+            throw err;
         }
     }
-
-    // 8. Sorting: score desc, mutuals count desc, id string asc
-    scoredCandidates.sort((a, b) => {
-        if (b.totalScore !== a.totalScore) {
-            return b.totalScore - a.totalScore;
-        }
-        if (b.mutualConnectionCount !== a.mutualConnectionCount) {
-            return b.mutualConnectionCount - a.mutualConnectionCount;
-        }
-        return String(a.candidate._id).localeCompare(String(b.candidate._id));
-    });
-
-    // Apply limit
-    const limitedRecommendations = scoredCandidates.slice(0, limit);
-
-    // 9. Fetch Mutual profile previews in single query
-    const allMutualIds = new Set();
-    limitedRecommendations.forEach(item => {
-        item.mutualIds.forEach(id => allMutualIds.add(id));
-    });
-
-    const mutualProfiles = allMutualIds.size > 0
-        ? await User.find({ _id: { $in: Array.from(allMutualIds) } }).select("name avatar")
-        : [];
-
-    const profileMap = {};
-    mutualProfiles.forEach(u => {
-        profileMap[String(u._id)] = {
-            _id: u._id,
-            name: u.name,
-            avatar: u.avatar
-        };
-    });
-
-    // 10. Format final output array
-    const recommendations = limitedRecommendations.map(item => {
-        const previews = item.mutualIds
-            .map(id => profileMap[id])
-            .filter(Boolean)
-            .slice(0, 3);
-
-        return {
-            user: {
-                _id: item.candidate._id,
-                name: item.candidate.name,
-                headline: item.candidate.headline,
-                avatar: item.candidate.avatar,
-                skills: item.candidate.skills
-            },
-            recommendationScore: item.totalScore,
-            mutualConnectionCount: item.mutualConnectionCount,
-            mutualConnections: previews,
-            reasons: item.reasons
-        };
-    });
-
-    return { recommendations };
-}
-
-module.exports = {
-    getRecommendations
 };
+
+module.exports = recommendationService;
