@@ -5,8 +5,17 @@ const Project = require("../models/Project");
 const Post = require("../models/Post");
 const AnalyticsEvent = require("../models/AnalyticsEvent");
 const analyticsService = require("../services/analyticsService");
+const rateLimiter = require("../middleware/rateLimiter");
 
 const router = express.Router();
+
+// HIGH FIX #6: Added rate limiting to analytics endpoints
+const searchAppearanceLimiter = rateLimiter({
+    windowMs: 60 * 1000, // 1 minute
+    max: 20,
+    message: "Too many search appearance requests. Please try again later.",
+    keyPrefix: "analytics_search"
+});
 
 // Helper to calculate percentage change
 function calculateChange(current, previous) {
@@ -16,37 +25,39 @@ function calculateChange(current, previous) {
 }
 
 // GET /api/analytics/overview
+// HIGH FIX #5: Added validation for req.userId before aggregations
 router.get("/overview", verifyToken, async (req, res) => {
     try {
+        // HIGH FIX #5: Validate req.userId before MongoDB operations
+        if (!mongoose.Types.ObjectId.isValid(req.userId)) {
+            return res.status(400).json({ error: "INVALID_USER_ID", message: "Invalid user ID" });
+        }
+
         const current30DaysStart = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
         const previous30DaysStart = new Date(Date.now() - 60 * 24 * 60 * 60 * 1000);
 
-        // Fetch current and previous stats grouped by event type
-        const [currentStats, previousStats, trendsRaw, projects, posts] = await Promise.all([
+        // MEDIUM FIX #10: Combined aggregation for efficiency
+        const [stats, trendsRaw, projects, posts] = await Promise.all([
+            // Single aggregation combining current/previous stats
             AnalyticsEvent.aggregate([
                 {
                     $match: {
                         user: new mongoose.Types.ObjectId(req.userId),
-                        createdAt: { $gte: current30DaysStart }
+                        createdAt: { $gte: previous30DaysStart }
                     }
                 },
                 {
                     $group: {
-                        _id: "$eventType",
-                        count: { $sum: 1 }
-                    }
-                }
-            ]),
-            AnalyticsEvent.aggregate([
-                {
-                    $match: {
-                        user: new mongoose.Types.ObjectId(req.userId),
-                        createdAt: { $gte: previous30DaysStart, $lt: current30DaysStart }
-                    }
-                },
-                {
-                    $group: {
-                        _id: "$eventType",
+                        _id: {
+                            period: {
+                                $cond: [
+                                    { $gte: ["$createdAt", current30DaysStart] },
+                                    "current",
+                                    "previous"
+                                ]
+                            },
+                            type: "$eventType"
+                        },
                         count: { $sum: 1 }
                     }
                 }
@@ -72,15 +83,16 @@ router.get("/overview", verifyToken, async (req, res) => {
             Post.find({ author: req.userId })
         ]);
 
-        // Map stats
+        // Parse stats from combined aggregation
         const currentMap = { profile_view: 0, search_appearance: 0, project_view: 0 };
         const previousMap = { profile_view: 0, search_appearance: 0, project_view: 0 };
 
-        currentStats.forEach(item => {
-            currentMap[item._id] = item.count;
-        });
-        previousStats.forEach(item => {
-            previousMap[item._id] = item.count;
+        stats.forEach(item => {
+            if (item._id.period === 'current') {
+                currentMap[item._id.type] = item.count;
+            } else {
+                previousMap[item._id.type] = item.count;
+            }
         });
 
         // 1. Calculate engagement metrics
@@ -128,11 +140,13 @@ router.get("/overview", verifyToken, async (req, res) => {
             }
         });
 
-        Object.keys(dateMap.profile_view).sort().forEach(dateStr => {
-            trends.profileViews.push({ date: dateStr, count: dateMap.profile_view[dateStr] });
-            trends.searchAppearances.push({ date: dateStr, count: dateMap.search_appearance[dateStr] });
-            trends.projectViews.push({ date: dateStr, count: dateMap.project_view[dateStr] });
-        });
+        Object.keys(dateMap.profile_view)
+            .sort()
+            .forEach(dateStr => {
+                trends.profileViews.push({ date: dateStr, count: dateMap.profile_view[dateStr] });
+                trends.searchAppearances.push({ date: dateStr, count: dateMap.search_appearance[dateStr] });
+                trends.projectViews.push({ date: dateStr, count: dateMap.project_view[dateStr] });
+            });
 
         // 3. Calculate Top Projects (Views + Likes * 2 + Comments * 3)
         const projectViewsRaw = await AnalyticsEvent.aggregate([
@@ -160,7 +174,7 @@ router.get("/overview", verifyToken, async (req, res) => {
             const views = projectViewsMap[String(p._id)] || 0;
             const likes = p.likes?.length || 0;
             const comments = p.comments?.length || 0;
-            const engagementScore = views + (likes * 2) + (comments * 3);
+            const engagementScore = views + likes * 2 + comments * 3;
             return {
                 _id: p._id,
                 title: p.title,
@@ -232,10 +246,12 @@ router.get("/overview", verifyToken, async (req, res) => {
             }
         });
 
-        const topEndorsedSkill = bestUserSkill ? {
-            name: bestUserSkill.skill.name,
-            endorsements: maxEndorsements
-        } : null;
+        const topEndorsedSkill = bestUserSkill
+            ? {
+                  name: bestUserSkill.skill.name,
+                  endorsements: maxEndorsements
+              }
+            : null;
 
         // 5. Construct final summary contract
         res.json({
@@ -263,24 +279,25 @@ router.get("/overview", verifyToken, async (req, res) => {
             }
         });
     } catch (error) {
-        console.error("Error generating analytics overview:", error);
-        res.status(500).send("Server error");
+        console.error("Error generating analytics overview:", error.message);
+        res.status(500).json({ error: "SERVER_ERROR", message: "Server error" });
     }
 });
 
 // POST /api/analytics/search-appearances
-router.post("/search-appearances", verifyToken, async (req, res) => {
+// HIGH FIX #6: Added rate limiting to prevent abuse
+router.post("/search-appearances", verifyToken, searchAppearanceLimiter, async (req, res) => {
     try {
         const { candidateIds, query } = req.body;
 
         if (!candidateIds || !Array.isArray(candidateIds)) {
-            return res.status(400).send("candidateIds array is required");
+            return res.status(400).json({ error: "CANDIDATE_IDS_REQUIRED", message: "candidateIds array is required" });
         }
 
         // Validate syntax of candidate IDs
         for (const id of candidateIds) {
             if (!mongoose.Types.ObjectId.isValid(id)) {
-                return res.status(400).send("Invalid candidateId format");
+                return res.status(400).json({ error: "INVALID_CANDIDATE_ID", message: "Invalid candidateId format" });
             }
         }
 
@@ -290,8 +307,8 @@ router.post("/search-appearances", verifyToken, async (req, res) => {
             count: result.count
         });
     } catch (error) {
-        console.error("Error in search-appearances endpoint:", error);
-        res.status(500).send("Server error");
+        console.error("Error in search-appearances endpoint:", error.message);
+        res.status(500).json({ error: "SERVER_ERROR", message: "Server error" });
     }
 });
 

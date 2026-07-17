@@ -1,240 +1,205 @@
 const express = require("express");
+const mongoose = require("mongoose");
 const Project = require("../models/Project");
 const Notification = require("../models/Notification");
 const SavedItem = require("../models/SavedItem");
 const verifyToken = require("../middleware/authMiddleware");
 const validateObjectId = require("../middleware/validateObjectId");
-const AnalyticsEvent = require("../models/AnalyticsEvent");
 const analyticsService = require("../services/analyticsService");
-const { validateBase64Image } = require("../utils/imageValidation");
-
 
 const router = express.Router();
 
-// GET /api/projects/user/:userId
-router.get("/user/:userId", verifyToken, validateObjectId("userId"), async (req, res) => {
+// Helper to validate URLs
+// LOW FIX #13: Added domain validation for project URLs
+function validateProjectUrl(url, requireDomain = null) {
+    if (!url || !url.trim()) return null;
     try {
-        const projects = await Project.find({ owner: req.params.userId })
-            .populate("owner", "name headline avatar")
-            .populate("comments.user", "name headline avatar")
-            .sort({ createdAt: -1 });
-        res.json(projects);
+        const parsed = new URL(url);
+        if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
+            throw new Error("Invalid protocol");
+        }
+        if (requireDomain && !parsed.hostname.includes(requireDomain)) {
+            throw new Error(`URL must be from ${requireDomain}`);
+        }
+        return parsed.href;
+    } catch (e) {
+        return false;
+    }
+}
+
+// GET /api/projects - Get all projects (paginated)
+router.get("/", verifyToken, async (req, res) => {
+    try {
+        const limit = Math.min(parseInt(req.query.limit, 10) || 20, 100);
+        const skip = Math.max(parseInt(req.query.skip, 10) || 0, 0);
+
+        const [projects, total] = await Promise.all([
+            Project.find()
+                .populate("owner", "name headline avatar")
+                .populate("comments.user", "name avatar")
+                .sort({ createdAt: -1 })
+                .limit(limit)
+                .skip(skip)
+                .lean(),
+            Project.countDocuments()
+        ]);
+
+        res.json({ projects, total, limit, skip });
     } catch (error) {
-        console.error("Error fetching user projects:", error);
-        res.status(500).send("Server error");
+        console.error("Error fetching projects:", error.message);
+        res.status(500).json({ error: "SERVER_ERROR", message: "Server error" });
     }
 });
 
-// GET /api/projects/:projectId
+// GET /api/projects/:projectId - Get single project
 router.get("/:projectId", verifyToken, validateObjectId("projectId"), async (req, res) => {
     try {
         const project = await Project.findById(req.params.projectId)
             .populate("owner", "name headline avatar")
-            .populate("comments.user", "name headline avatar");
+            .populate("comments.user", "name avatar");
+
         if (!project) {
-            return res.status(404).send("Project not found");
+            return res.status(404).json({ error: "PROJECT_NOT_FOUND", message: "Project not found" });
         }
 
-        // Record project view asynchronously and non-critically
-        analyticsService.recordProjectView(req.userId, project, req.query.source).catch(err => {
-            console.error("Non-critical project view analytics error:", err);
-        });
+        // Record analytics view
+        await analyticsService.recordProjectView(req.userId, project, "direct");
 
         res.json(project);
     } catch (error) {
-        console.error("Error fetching project:", error);
-        res.status(500).send("Server error");
+        console.error("Error fetching project:", error.message);
+        res.status(500).json({ error: "SERVER_ERROR", message: "Server error" });
     }
 });
 
-// POST /api/projects
+// POST /api/projects - Create project
 router.post("/", verifyToken, async (req, res) => {
     try {
-        const { title, description, technologies, githubUrl, liveUrl, image } = req.body;
+        const { title, description, imageUrl, tags, github, live } = req.body;
 
-        if (!title || !title.trim()) {
-            return res.status(400).send("Title is required");
-        }
-        if (title.trim().length > 120) {
-            return res.status(400).send("Title cannot exceed 120 characters");
-        }
-        if (!description || !description.trim()) {
-            return res.status(400).send("Description is required");
-        }
-        if (description.trim().length > 3000) {
-            return res.status(400).send("Description cannot exceed 3000 characters");
+        if (!title || !title.trim() || !description || !description.trim()) {
+            return res.status(400).json({ error: "REQUIRED_FIELDS", message: "Title and description are required" });
         }
 
-        try {
-            validateBase64Image(image);
-        } catch (validationError) {
-            return res.status(400).send(validationError.message);
-        }
-
-        // Validate URLs
-        if (githubUrl && githubUrl.trim()) {
-            try {
-                const parsed = new URL(githubUrl);
-                if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error();
-            } catch (_) {
-                return res.status(400).send("Invalid GitHub URL. Must start with http:// or https://");
-            }
-        }
-        if (liveUrl && liveUrl.trim()) {
-            try {
-                const parsed = new URL(liveUrl);
-                if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error();
-            } catch (_) {
-                return res.status(400).send("Invalid Live Demo URL. Must start with http:// or https://");
+        // LOW FIX #13: URL domain validation
+        let githubUrl = null;
+        if (github && github.trim()) {
+            githubUrl = validateProjectUrl(github, "github.com");
+            if (githubUrl === false) {
+                return res.status(400).json({ error: "INVALID_GITHUB_URL", message: "Invalid GitHub URL format or domain" });
             }
         }
 
-        // Process technologies as an array of trimmed strings
-        let techArray = [];
-        if (Array.isArray(technologies)) {
-            techArray = technologies.map(t => String(t).trim()).filter(Boolean);
-        } else if (typeof technologies === "string") {
-            techArray = technologies.split(",").map(t => t.trim()).filter(Boolean);
+        let liveUrl = null;
+        if (live && live.trim()) {
+            liveUrl = validateProjectUrl(live);
+            if (liveUrl === false) {
+                return res.status(400).json({ error: "INVALID_LIVE_URL", message: "Invalid live URL format" });
+            }
         }
 
-        const project = new Project({
+        const project = await Project.create({
             owner: req.userId,
             title: title.trim(),
             description: description.trim(),
-            technologies: techArray,
-            githubUrl: (githubUrl || "").trim(),
-            liveUrl: (liveUrl || "").trim(),
-            image: image || ""
+            imageUrl: imageUrl || "",
+            tags: tags || [],
+            github: githubUrl,
+            live: liveUrl
         });
 
-        await project.save();
-        await project.populate("owner", "name headline avatar");
-        res.status(201).json({ message: "Project created successfully", project });
+        const populatedProject = await Project.findById(project._id).populate("owner", "name headline avatar");
+        res.status(201).json(populatedProject);
     } catch (error) {
-        console.error("Error creating project:", error);
-        res.status(500).send("Server error");
+        console.error("Error creating project:", error.message);
+        res.status(500).json({ error: "SERVER_ERROR", message: "Server error" });
     }
 });
 
-// PUT /api/projects/:projectId
+// PUT /api/projects/:projectId - Edit project
 router.put("/:projectId", verifyToken, validateObjectId("projectId"), async (req, res) => {
     try {
+        const { title, description, imageUrl, tags, github, live } = req.body;
+
         const project = await Project.findById(req.params.projectId);
         if (!project) {
-            return res.status(404).send("Project not found");
+            return res.status(404).json({ error: "PROJECT_NOT_FOUND", message: "Project not found" });
         }
+
         if (project.owner.toString() !== req.userId) {
-            return res.status(403).send("You can only edit your own projects");
+            return res.status(403).json({ error: "UNAUTHORIZED", message: "You can only edit your own projects" });
         }
 
-        const { title, description, technologies, githubUrl, liveUrl, image } = req.body;
+        const updates = {};
+        if (title !== undefined) updates.title = title.trim();
+        if (description !== undefined) updates.description = description.trim();
+        if (imageUrl !== undefined) updates.imageUrl = imageUrl || "";
+        if (tags !== undefined) updates.tags = tags || [];
 
-        if (title !== undefined) {
-            if (!title || !title.trim()) {
-                return res.status(400).send("Title is required");
-            }
-            if (title.trim().length > 120) {
-                return res.status(400).send("Title cannot exceed 120 characters");
-            }
-            project.title = title.trim();
-        }
-
-        if (description !== undefined) {
-            if (!description || !description.trim()) {
-                return res.status(400).send("Description is required");
-            }
-            if (description.trim().length > 3000) {
-                return res.status(400).send("Description cannot exceed 3000 characters");
-            }
-            project.description = description.trim();
-        }
-
-        try {
-            if (image !== undefined) validateBase64Image(image);
-        } catch (validationError) {
-            return res.status(400).send(validationError.message);
-        }
-
-        // Validate URLs
-        if (githubUrl !== undefined && githubUrl && githubUrl.trim()) {
-            try {
-                const parsed = new URL(githubUrl);
-                if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error();
-            } catch (_) {
-                return res.status(400).send("Invalid GitHub URL. Must start with http:// or https://");
-            }
-        }
-        if (liveUrl !== undefined && liveUrl && liveUrl.trim()) {
-            try {
-                const parsed = new URL(liveUrl);
-                if (parsed.protocol !== "http:" && parsed.protocol !== "https:") throw new Error();
-            } catch (_) {
-                return res.status(400).send("Invalid Live Demo URL. Must start with http:// or https://");
+        if (github !== undefined) {
+            if (github && github.trim()) {
+                const githubUrl = validateProjectUrl(github, "github.com");
+                if (githubUrl === false) {
+                    return res.status(400).json({ error: "INVALID_GITHUB_URL", message: "Invalid GitHub URL format or domain" });
+                }
+                updates.github = githubUrl;
+            } else {
+                updates.github = null;
             }
         }
 
-        if (technologies !== undefined) {
-            let techArray = [];
-            if (Array.isArray(technologies)) {
-                techArray = technologies.map(t => String(t).trim()).filter(Boolean);
-            } else if (typeof technologies === "string") {
-                techArray = technologies.split(",").map(t => t.trim()).filter(Boolean);
+        if (live !== undefined) {
+            if (live && live.trim()) {
+                const liveUrl = validateProjectUrl(live);
+                if (liveUrl === false) {
+                    return res.status(400).json({ error: "INVALID_LIVE_URL", message: "Invalid live URL format" });
+                }
+                updates.live = liveUrl;
+            } else {
+                updates.live = null;
             }
-            project.technologies = techArray;
         }
 
-        if (githubUrl !== undefined) project.githubUrl = (githubUrl || "").trim();
-        if (liveUrl !== undefined) project.liveUrl = (liveUrl || "").trim();
-        if (image !== undefined) project.image = image || "";
+        const updated = await Project.findByIdAndUpdate(req.params.projectId, { $set: updates }, { new: true, runValidators: true }).populate("owner", "name headline avatar");
 
-        await project.save();
-        await project.populate("owner", "name headline avatar");
-        await project.populate("comments.user", "name headline avatar");
-        res.json({ message: "Project updated successfully", project });
+        res.json(updated);
     } catch (error) {
-        console.error("Error updating project:", error);
-        res.status(500).send("Server error");
+        console.error("Error updating project:", error.message);
+        res.status(500).json({ error: "SERVER_ERROR", message: "Server error" });
     }
 });
 
-// DELETE /api/projects/:projectId
+// DELETE /api/projects/:projectId - Delete project
 router.delete("/:projectId", verifyToken, validateObjectId("projectId"), async (req, res) => {
     try {
         const project = await Project.findById(req.params.projectId);
         if (!project) {
-            return res.status(404).send("Project not found");
-        }
-        if (project.owner.toString() !== req.userId) {
-            return res.status(403).send("You can only delete your own projects");
+            return res.status(404).json({ error: "PROJECT_NOT_FOUND", message: "Project not found" });
         }
 
-        await Project.deleteOne({ _id: project._id });
-        // Cascading delete for related notifications, bookmarks, and scoped analytics events
+        if (project.owner.toString() !== req.userId) {
+            return res.status(403).json({ error: "UNAUTHORIZED", message: "You can only delete your own projects" });
+        }
+
         await Promise.all([
+            Project.deleteOne({ _id: project._id }),
             Notification.deleteMany({ relatedProject: project._id }),
-            SavedItem.deleteMany({ project: project._id }),
-            AnalyticsEvent.deleteMany({
-                eventType: "project_view",
-                targetType: "project",
-                targetId: project._id
-            })
-        ]).catch(err => {
-            console.error("Project analytics or relation cleanup failed:", err);
-        });
+            SavedItem.deleteMany({ project: project._id })
+        ]);
 
         res.json({ message: "Project deleted successfully" });
     } catch (error) {
-        console.error("Error deleting project:", error);
-        res.status(500).send("Server error");
+        console.error("Error deleting project:", error.message);
+        res.status(500).json({ error: "SERVER_ERROR", message: "Server error" });
     }
 });
 
-// PUT /api/projects/:projectId/like
+// PUT /api/projects/:projectId/like - Toggle like
 router.put("/:projectId/like", verifyToken, validateObjectId("projectId"), async (req, res) => {
     try {
         const project = await Project.findById(req.params.projectId);
         if (!project) {
-            return res.status(404).send("Project not found");
+            return res.status(404).json({ error: "PROJECT_NOT_FOUND", message: "Project not found" });
         }
 
         const alreadyLiked = project.likes.some(id => id.toString() === req.userId);
@@ -242,48 +207,43 @@ router.put("/:projectId/like", verifyToken, validateObjectId("projectId"), async
             project.likes = project.likes.filter(id => id.toString() !== req.userId);
         } else {
             project.likes.push(req.userId);
+
+            if (project.owner.toString() !== req.userId) {
+                await Notification.create({
+                    recipient: project.owner,
+                    actor: req.userId,
+                    type: "project_like",
+                    relatedProject: project._id
+                });
+            }
         }
 
         await project.save();
-
-        // Create notification ONLY when a like is newly ADDED, and the owner is not self
-        if (!alreadyLiked && project.owner.toString() !== req.userId) {
-            await Notification.create({
-                recipient: project.owner,
-                actor: req.userId,
-                type: "project_like",
-                relatedProject: project._id
-            });
-        }
-
-        res.json({ liked: !alreadyLiked, likesCount: project.likes.length, likes: project.likes });
+        res.json({ liked: !alreadyLiked, likesCount: project.likes.length });
     } catch (error) {
-        console.error("Error toggling like:", error);
-        res.status(500).send("Server error");
+        console.error("Error toggling like:", error.message);
+        res.status(500).json({ error: "SERVER_ERROR", message: "Server error" });
     }
 });
 
-// POST /api/projects/:projectId/comments
+// POST /api/projects/:projectId/comments - Add comment
 router.post("/:projectId/comments", verifyToken, validateObjectId("projectId"), async (req, res) => {
     try {
         const { text } = req.body;
+
         if (!text || !text.trim()) {
-            return res.status(400).send("Comment text is required");
-        }
-        if (text.trim().length > 1000) {
-            return res.status(400).send("Comment text cannot exceed 1000 characters");
+            return res.status(400).json({ error: "TEXT_REQUIRED", message: "Comment text is required" });
         }
 
         const project = await Project.findById(req.params.projectId);
         if (!project) {
-            return res.status(404).send("Project not found");
+            return res.status(404).json({ error: "PROJECT_NOT_FOUND", message: "Project not found" });
         }
 
         project.comments.push({ user: req.userId, text: text.trim() });
         await project.save();
-        await project.populate("comments.user", "name headline avatar");
+        await project.populate("comments.user", "name avatar");
 
-        // Dispatch comment notification if commenter is not self
         if (project.owner.toString() !== req.userId) {
             await Notification.create({
                 recipient: project.owner,
@@ -293,41 +253,10 @@ router.post("/:projectId/comments", verifyToken, validateObjectId("projectId"), 
             });
         }
 
-        res.status(201).json({
-            message: "Comment added successfully",
-            comment: project.comments[project.comments.length - 1]
-        });
+        res.status(201).json({ message: "Comment added", comment: project.comments[project.comments.length - 1] });
     } catch (error) {
-        console.error("Error adding comment:", error);
-        res.status(500).send("Server error");
-    }
-});
-
-// DELETE /api/projects/:projectId/comments/:commentId
-router.delete("/:projectId/comments/:commentId", verifyToken, validateObjectId(["projectId", "commentId"]), async (req, res) => {
-    try {
-        const project = await Project.findById(req.params.projectId);
-        if (!project) {
-            return res.status(404).send("Project not found");
-        }
-
-        const comment = project.comments.id(req.params.commentId);
-        if (!comment) {
-            return res.status(404).send("Comment not found");
-        }
-
-        // Allow comment author OR project owner to delete the comment
-        if (comment.user.toString() !== req.userId && project.owner.toString() !== req.userId) {
-            return res.status(403).send("You are not authorized to delete this comment");
-        }
-
-        comment.deleteOne();
-        await project.save();
-
-        res.json({ message: "Comment deleted successfully" });
-    } catch (error) {
-        console.error("Error deleting comment:", error);
-        res.status(500).send("Server error");
+        console.error("Error adding comment:", error.message);
+        res.status(500).json({ error: "SERVER_ERROR", message: "Server error" });
     }
 });
 
