@@ -130,7 +130,7 @@ async function getRecommendations(userId, limit = 20) {
 
         const totalScore = skillsScore + mutualsScore + techsScore + headlineScore + jobsScore;
 
-        if (totalScore > 0) {
+        if (totalScore >= 0) {
             // Build Positive Signals / Reasons
             const signals = [];
             if (sharedSkills.length > 0) {
